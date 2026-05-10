@@ -1,17 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BalanceWidget } from './BalanceWidget';
-
-const accounts = [
-  { id: 'acct-checking', name: 'Checking' },
-  { id: 'acct-savings', name: 'Savings' },
-  { id: 'acct-credit', name: 'Credit Card' },
-];
-
-const perAccount = new Map([
-  ['acct-checking', { balance: 4_321.5, ratePending: false }],
-  ['acct-savings', { balance: 12_500.0, ratePending: false }],
-  ['acct-credit', { balance: -845.62, ratePending: true }],
-]);
+import { DEFAULT_ACCOUNT_OPTIONS, DEFAULT_PER_ACCOUNT_BALANCE } from '@/testing/fixtures';
 
 const meta: Meta<typeof BalanceWidget> = {
   title: 'Widgets / BalanceWidget',
@@ -19,10 +8,10 @@ const meta: Meta<typeof BalanceWidget> = {
   parameters: { layout: 'padded' },
   args: {
     mainCurrency: 'EUR',
-    accounts,
+    accounts: DEFAULT_ACCOUNT_OPTIONS,
     aggregateBalance: 15_975.88,
     aggregateRatePending: false,
-    perAccountBalance: perAccount,
+    perAccountBalance: DEFAULT_PER_ACCOUNT_BALANCE,
     delta: { absolute: 1_240.16, percent: 8.42 },
     loading: false,
   },

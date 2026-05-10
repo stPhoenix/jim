@@ -51,6 +51,7 @@ src/openingBalances/     Opening-balances adapter + types.
 src/retention/           Soft-delete retention sweep (purge rows older than configured days).
 src/runtime/             Plugin-runtime glue (FinanceView, settings tab wiring, ribbon).
 src/state/               Zustand stores (filters, UI flags) + date-range resolver.
+src/testing/             Shared fixture factories for Storybook stories (not shipped).
 src/transactions/        Transactions adapter + types + computeTxnId hashing.
 src/transfers/           Transfer-pair classification, edit ops, row shaping.
 src/types/               Cross-cutting type aliases (e.g. Result).

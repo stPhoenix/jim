@@ -47,14 +47,20 @@ export class FinanceView extends ItemView {
     host.addClass(PLUGIN_ROOT_CLASS);
     host.addClass(FINANCE_ROOT_CLASS);
     this.root = createRoot(host);
+    this.deps.logger.debug('view.opened', { type: VIEW_TYPE_FINANCE });
+    await this.loadAndRender();
+  }
+
+  private async loadAndRender(): Promise<void> {
+    if (!this.root) return;
+
     this.root.render(
       createElement(
         LoggerContext.Provider,
         { value: this.deps.logger },
-        createElement(FinanceViewShell),
+        createElement(FinanceViewShell, { state: 'loading' }),
       ),
     );
-    this.deps.logger.debug('view.opened', { type: VIEW_TYPE_FINANCE });
 
     try {
       this.dbInstance = await this.deps.dbProvider();
@@ -74,7 +80,21 @@ export class FinanceView extends ItemView {
         ),
       );
     } catch (error) {
+      if (!this.root) return;
       this.deps.logger.error('view.dbLoadFailed', { error: String(error) });
+      this.root.render(
+        createElement(
+          LoggerContext.Provider,
+          { value: this.deps.logger },
+          createElement(FinanceViewShell, {
+            state: 'error',
+            errorMessage: String(error),
+            onRetry: () => {
+              void this.loadAndRender();
+            },
+          }),
+        ),
+      );
     }
   }
 

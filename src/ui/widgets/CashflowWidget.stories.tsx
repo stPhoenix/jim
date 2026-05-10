@@ -1,20 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { CashflowWidget } from './CashflowWidget';
-
-const BUCKETS = [
-  { month: '2025-12', income: 3_900, expense: 2_300, net: 1_600 },
-  { month: '2026-01', income: 4_100, expense: 2_540, net: 1_560 },
-  { month: '2026-02', income: 4_050, expense: 2_780, net: 1_270 },
-  { month: '2026-03', income: 4_200, expense: 2_410, net: 1_790 },
-  { month: '2026-04', income: 4_150, expense: 2_650, net: 1_500 },
-  { month: '2026-05', income: 4_300, expense: 2_540, net: 1_760 },
-];
+import { DEFAULT_CASHFLOW_BUCKETS } from '@/testing/fixtures';
 
 const meta: Meta<typeof CashflowWidget> = {
   title: 'Widgets / CashflowWidget',
   component: CashflowWidget,
   parameters: { layout: 'padded' },
-  args: { mainCurrency: 'EUR', buckets: BUCKETS, ratePending: false },
+  args: { mainCurrency: 'EUR', buckets: DEFAULT_CASHFLOW_BUCKETS, ratePending: false },
 };
 export default meta;
 
@@ -34,7 +26,7 @@ export const Empty: Story = {
 
 export const SingleMonth: Story = {
   name: 'cashflow:single-month',
-  args: { buckets: [BUCKETS[5]!] },
+  args: { buckets: [DEFAULT_CASHFLOW_BUCKETS[5]!] },
 };
 
 export const TwentyFourMonths: Story = {

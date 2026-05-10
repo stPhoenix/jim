@@ -64,13 +64,13 @@ export default class JimPlugin extends Plugin {
         }),
     );
 
-    this.addRibbonIcon('wallet', 'Open Finance Dashboard', () => {
+    this.addRibbonIcon('wallet', 'Jim - Finance Dashboard', () => {
       void this.activateFinanceView();
     });
 
     this.addCommand({
       id: 'open-finance-view',
-      name: 'Open Finance Dashboard',
+      name: 'Jim - Finance Dashboard',
       callback: () => {
         void this.activateFinanceView();
       },

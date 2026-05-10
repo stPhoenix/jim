@@ -2,19 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { FilterBar } from './FilterBar';
 import { useFinanceFilterStore, DEFAULT_FILTER_STATE } from '@/state/financeFilterStore';
+import { DEFAULT_ACCOUNT_OPTIONS, DEFAULT_CATEGORIES } from '@/testing/fixtures';
 
-const ACCOUNTS = [
-  { id: 'acct-checking', name: 'Checking' },
-  { id: 'acct-savings', name: 'Savings' },
-  { id: 'acct-credit', name: 'Credit Card' },
-];
-
-const CATEGORIES = ['Groceries', 'Dining', 'Salary', 'Rent', 'Transport', 'Subscriptions'];
 const CURRENCIES = ['EUR', 'USD', 'GBP'];
 
 const baseArgs = {
-  availableAccounts: ACCOUNTS,
-  availableCategories: CATEGORIES,
+  availableAccounts: DEFAULT_ACCOUNT_OPTIONS,
+  availableCategories: DEFAULT_CATEGORIES,
   availableCurrencies: CURRENCIES,
   mainCurrency: 'EUR',
   onImportCsv: fn(),

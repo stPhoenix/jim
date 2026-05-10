@@ -10,62 +10,21 @@ import { TransfersSection } from '@/ui/widgets/TransfersSection';
 import type { TransferStatus } from '@/transfers/types';
 import type { TransferRow } from '@/transfers/transferRows';
 import { useFinanceFilterStore, DEFAULT_FILTER_STATE } from '@/state/financeFilterStore';
-
-const ACCOUNTS = [
-  { id: 'acct-checking', name: 'Checking' },
-  { id: 'acct-savings', name: 'Savings' },
-  { id: 'acct-credit', name: 'Credit Card' },
-];
-
-const CATEGORIES = [
-  'Groceries',
-  'Dining',
-  'Salary',
-  'Rent',
-  'Transport',
-  'Subscriptions',
-  'Refund',
-  'Transfer',
-];
-const CURRENCIES = ['EUR', 'USD'];
-
-const PER_ACCOUNT_BALANCE = new Map<string, { balance: number; ratePending: boolean }>([
-  ['acct-checking', { balance: 4_321.5, ratePending: false }],
-  ['acct-savings', { balance: 12_500.0, ratePending: false }],
-  ['acct-credit', { balance: -845.62, ratePending: true }],
-]);
-
-const CASHFLOW_BUCKETS = [
-  { month: '2025-12', income: 3_900, expense: 2_300, net: 1_600 },
-  { month: '2026-01', income: 4_100, expense: 2_540, net: 1_560 },
-  { month: '2026-02', income: 4_050, expense: 2_780, net: 1_270 },
-  { month: '2026-03', income: 4_200, expense: 2_410, net: 1_790 },
-  { month: '2026-04', income: 4_150, expense: 2_650, net: 1_500 },
-  { month: '2026-05', income: 4_300, expense: 2_540, net: 1_760 },
-];
-
-const PIE_EXPENSE_VS_INCOME = [
-  { name: 'Expense', value: 15_220.45 },
-  { name: 'Income', value: 24_700.0 },
-];
-
-const PIE_EXPENSE_BY_CATEGORY = [
-  { name: 'Rent', value: 6_600.0 },
-  { name: 'Groceries', value: 3_120.18 },
-  { name: 'Dining', value: 1_840.6 },
-  { name: 'Transport', value: 1_205.4 },
-  { name: 'Subscriptions', value: 412.4 },
-  { name: 'Other', value: 2_041.87 },
-];
-
-const PIE_INCOME_BY_CATEGORY = [
-  { name: 'Salary', value: 22_800.0 },
-  { name: 'Refund', value: 1_300.0 },
-  { name: 'Other', value: 600.0 },
-];
+import {
+  DEFAULT_ACCOUNT_OPTIONS,
+  DEFAULT_CATEGORIES,
+  DEFAULT_CURRENCIES,
+  DEFAULT_PER_ACCOUNT_BALANCE,
+  DEFAULT_CASHFLOW_BUCKETS,
+  DEFAULT_PIE_EXPENSE_VS_INCOME,
+  DEFAULT_PIE_EXPENSE_BY_CATEGORY,
+  DEFAULT_PIE_INCOME_BY_CATEGORY,
+  createTxnTableRow,
+  createTransferRow,
+} from '@/testing/fixtures';
 
 const TXN_ROWS: TxnTableRow[] = [
-  row(
+  createTxnTableRow(
     'txn-001',
     '2026-05-08',
     -42.5,
@@ -76,7 +35,7 @@ const TXN_ROWS: TxnTableRow[] = [
     'Checking',
     -42.5,
   ),
-  row(
+  createTxnTableRow(
     'txn-002',
     '2026-05-07',
     -18.9,
@@ -87,7 +46,7 @@ const TXN_ROWS: TxnTableRow[] = [
     'Checking',
     -18.9,
   ),
-  row(
+  createTxnTableRow(
     'txn-003',
     '2026-05-05',
     3_800,
@@ -98,7 +57,7 @@ const TXN_ROWS: TxnTableRow[] = [
     'Checking',
     3_800,
   ),
-  row(
+  createTxnTableRow(
     'txn-004',
     '2026-05-04',
     -29.99,
@@ -108,9 +67,8 @@ const TXN_ROWS: TxnTableRow[] = [
     'acct-credit',
     'Credit Card',
     null,
-    { ratePending: true },
   ),
-  row(
+  createTxnTableRow(
     'txn-005',
     '2026-05-03',
     -200,
@@ -120,9 +78,8 @@ const TXN_ROWS: TxnTableRow[] = [
     'acct-credit',
     'Credit Card',
     null,
-    { ratePending: true },
   ),
-  row(
+  createTxnTableRow(
     'txn-006',
     '2026-05-02',
     -1_100,
@@ -133,7 +90,7 @@ const TXN_ROWS: TxnTableRow[] = [
     'Checking',
     -1_100,
   ),
-  row(
+  createTxnTableRow(
     'txn-007',
     '2026-04-30',
     -500,
@@ -145,7 +102,7 @@ const TXN_ROWS: TxnTableRow[] = [
     -500,
     { transferId: 'tr-paired-1' },
   ),
-  row(
+  createTxnTableRow(
     'txn-008',
     '2026-04-30',
     500,
@@ -157,7 +114,7 @@ const TXN_ROWS: TxnTableRow[] = [
     500,
     { transferId: 'tr-paired-1' },
   ),
-  row(
+  createTxnTableRow(
     'txn-009',
     '2026-04-28',
     -250,
@@ -167,9 +124,9 @@ const TXN_ROWS: TxnTableRow[] = [
     'acct-checking',
     'Checking',
     -250,
-    { transferId: 'tr-orphan-1', transferKind: 'orphan' },
+    { transferId: 'tr-orphan-1' },
   ),
-  row(
+  createTxnTableRow(
     'txn-010',
     '2026-04-25',
     -55.4,
@@ -180,7 +137,7 @@ const TXN_ROWS: TxnTableRow[] = [
     'Checking',
     -55.4,
   ),
-  row(
+  createTxnTableRow(
     'txn-011',
     '2026-04-22',
     -300,
@@ -190,9 +147,9 @@ const TXN_ROWS: TxnTableRow[] = [
     'acct-credit',
     'Credit Card',
     null,
-    { transferId: 'tr-invalid-1', transferKind: 'invalid', ratePending: true },
+    { transferId: 'tr-invalid-1' },
   ),
-  row(
+  createTxnTableRow(
     'txn-012',
     '2026-04-22',
     280,
@@ -202,9 +159,9 @@ const TXN_ROWS: TxnTableRow[] = [
     'acct-savings',
     'Savings',
     280,
-    { transferId: 'tr-invalid-1', transferKind: 'invalid' },
+    { transferId: 'tr-invalid-1' },
   ),
-  row(
+  createTxnTableRow(
     'txn-013',
     '2026-04-20',
     300,
@@ -215,7 +172,7 @@ const TXN_ROWS: TxnTableRow[] = [
     'Checking',
     300,
   ),
-  row(
+  createTxnTableRow(
     'txn-014',
     '2026-04-15',
     -15.2,
@@ -240,81 +197,29 @@ const RATE_PENDING_IDS = new Set(
 );
 
 const TRANSFER_ROWS: TransferRow[] = [
-  {
-    transfer_id: 'tr-paired-1',
-    status: 'paired',
+  createTransferRow('tr-paired-1', 'paired', {
     date: '2026-04-30',
-    from_account_id: 'acct-checking',
-    to_account_id: 'acct-savings',
-    from_account_name: 'Checking',
-    to_account_name: 'Savings',
     original_amount: 500,
-    original_currency: 'EUR',
     amount_in_main: 500,
-  },
-  {
-    transfer_id: 'tr-orphan-1',
-    status: 'orphan',
+  }),
+  createTransferRow('tr-orphan-1', 'orphan', {
     date: '2026-04-28',
-    from_account_id: 'acct-checking',
     to_account_id: null,
-    from_account_name: 'Checking',
     to_account_name: null,
     original_amount: 250,
-    original_currency: 'EUR',
     amount_in_main: 250,
-  },
-  {
-    transfer_id: 'tr-invalid-1',
-    status: 'invalid',
+  }),
+  createTransferRow('tr-invalid-1', 'invalid', {
     date: '2026-04-22',
     from_account_id: 'acct-credit',
-    to_account_id: 'acct-savings',
     from_account_name: 'Credit Card',
     to_account_name: 'Savings',
     original_amount: 300,
     original_currency: 'USD',
     amount_in_main: null,
     invalid_reasons: ['amount-mismatch', 'currency-mismatch'],
-  },
+  }),
 ];
-
-function row(
-  id: string,
-  date: string,
-  amount: number,
-  currency: string,
-  description: string,
-  category: string,
-  account_id: string,
-  account_name: string,
-  amount_in_main: number | null,
-  opts: {
-    transferId?: string;
-    transferKind?: TransferStatus['kind'];
-    ratePending?: boolean;
-    deleted?: boolean;
-  } = {},
-): TxnTableRow {
-  void opts.transferKind;
-  void opts.ratePending;
-  return {
-    id,
-    date,
-    original_amount: amount,
-    original_currency: currency,
-    description,
-    category,
-    account_id,
-    account_name,
-    transaction_id: `bank-${id.slice(-3)}`,
-    transfer_id: opts.transferId ?? null,
-    deleted_at: opts.deleted ? '2026-05-01T10:00:00Z' : null,
-    created_at: `${date}T10:00:00Z`,
-    updated_at: `${date}T10:00:00Z`,
-    amount_in_main,
-  };
-}
 
 interface ComposedArgs {
   readonly mode: 'populated' | 'empty' | 'loading' | 'mixed-currency' | 'retention-zero';
@@ -330,9 +235,9 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
   if (mode === 'loading') {
     return (
       <DashboardShell
-        availableAccounts={ACCOUNTS}
-        availableCategories={CATEGORIES}
-        availableCurrencies={CURRENCIES}
+        availableAccounts={DEFAULT_ACCOUNT_OPTIONS}
+        availableCategories={DEFAULT_CATEGORIES}
+        availableCurrencies={DEFAULT_CURRENCIES}
         mainCurrency={mainCurrency}
         visibleTxnCount={0}
         loading
@@ -372,9 +277,9 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
   if (mode === 'retention-zero') {
     return (
       <DashboardShell
-        availableAccounts={ACCOUNTS}
-        availableCategories={CATEGORIES}
-        availableCurrencies={CURRENCIES}
+        availableAccounts={DEFAULT_ACCOUNT_OPTIONS}
+        availableCategories={DEFAULT_CATEGORIES}
+        availableCurrencies={DEFAULT_CURRENCIES}
         mainCurrency={mainCurrency}
         visibleTxnCount={0}
         hasAnyData
@@ -387,9 +292,9 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
 
   return (
     <DashboardShell
-      availableAccounts={ACCOUNTS}
-      availableCategories={CATEGORIES}
-      availableCurrencies={CURRENCIES}
+      availableAccounts={DEFAULT_ACCOUNT_OPTIONS}
+      availableCategories={DEFAULT_CATEGORIES}
+      availableCurrencies={DEFAULT_CURRENCIES}
       mainCurrency={mainCurrency}
       visibleTxnCount={TXN_ROWS.length}
       onImportCsv={fn()}
@@ -397,26 +302,26 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         balanceWidget: (
           <BalanceWidget
             mainCurrency={mainCurrency}
-            accounts={ACCOUNTS}
+            accounts={DEFAULT_ACCOUNT_OPTIONS}
             aggregateBalance={15_975.88}
             aggregateRatePending={ratePending}
-            perAccountBalance={PER_ACCOUNT_BALANCE}
+            perAccountBalance={DEFAULT_PER_ACCOUNT_BALANCE}
             delta={{ absolute: 1_240.16, percent: 8.42 }}
           />
         ),
         cashflowWidget: (
           <CashflowWidget
             mainCurrency={mainCurrency}
-            buckets={CASHFLOW_BUCKETS}
+            buckets={DEFAULT_CASHFLOW_BUCKETS}
             ratePending={ratePending}
           />
         ),
         pies: (
           <Pies
             mainCurrency={mainCurrency}
-            expenseVsIncome={PIE_EXPENSE_VS_INCOME}
-            expenseByCategory={PIE_EXPENSE_BY_CATEGORY}
-            incomeByCategory={PIE_INCOME_BY_CATEGORY}
+            expenseVsIncome={DEFAULT_PIE_EXPENSE_VS_INCOME}
+            expenseByCategory={DEFAULT_PIE_EXPENSE_BY_CATEGORY}
+            incomeByCategory={DEFAULT_PIE_INCOME_BY_CATEGORY}
             ratePending={ratePending}
           />
         ),

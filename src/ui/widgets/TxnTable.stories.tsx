@@ -2,39 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { TxnTable, type TxnTableRow } from './TxnTable';
 import type { TransferStatus } from '@/transfers/types';
-
-function row(
-  id: string,
-  date: string,
-  amount: number,
-  currency: string,
-  description: string,
-  category: string,
-  accountId: string,
-  accountName: string,
-  amountInMain: number | null,
-  opts: { deleted?: boolean; transferId?: string } = {},
-): TxnTableRow {
-  return {
-    id,
-    date,
-    original_amount: amount,
-    original_currency: currency,
-    description,
-    category,
-    account_id: accountId,
-    account_name: accountName,
-    transaction_id: `bank-${id}`,
-    transfer_id: opts.transferId ?? null,
-    deleted_at: opts.deleted ? '2026-05-01T10:00:00Z' : null,
-    created_at: `${date}T10:00:00Z`,
-    updated_at: `${date}T10:00:00Z`,
-    amount_in_main: amountInMain,
-  };
-}
+import { createTxnTableRow } from '@/testing/fixtures';
 
 const rows: TxnTableRow[] = [
-  row(
+  createTxnTableRow(
     'txn-001',
     '2026-05-08',
     -42.5,
@@ -45,7 +16,7 @@ const rows: TxnTableRow[] = [
     'Checking',
     -42.5,
   ),
-  row(
+  createTxnTableRow(
     'txn-002',
     '2026-05-05',
     3800,
@@ -56,7 +27,7 @@ const rows: TxnTableRow[] = [
     'Checking',
     3800,
   ),
-  row(
+  createTxnTableRow(
     'txn-003',
     '2026-05-03',
     -200,
@@ -67,7 +38,7 @@ const rows: TxnTableRow[] = [
     'Credit Card',
     null,
   ),
-  row(
+  createTxnTableRow(
     'txn-004',
     '2026-04-30',
     -500,
@@ -79,7 +50,7 @@ const rows: TxnTableRow[] = [
     -500,
     { transferId: 'tr-1' },
   ),
-  row(
+  createTxnTableRow(
     'txn-005',
     '2026-04-29',
     -15.2,
@@ -156,7 +127,7 @@ export const ManyRows: Story = {
   name: 'txn:many-rows',
   args: {
     rows: Array.from({ length: 30 }, (_, i) =>
-      row(
+      createTxnTableRow(
         `txn-${i}`,
         `2026-04-${String((i % 28) + 1).padStart(2, '0')}`,
         i % 3 === 0 ? 250 + i : -(20 + i),

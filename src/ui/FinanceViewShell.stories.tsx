@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Suspense } from 'react';
+import { fn } from 'storybook/test';
 import { FinanceViewShell } from './FinanceViewShell';
 
 const meta: Meta<typeof FinanceViewShell> = {
@@ -11,20 +11,21 @@ export default meta;
 
 type Story = StoryObj<typeof FinanceViewShell>;
 
-export const Open: Story = {
-  name: 'view:open (empty host)',
+export const Loading: Story = {
+  name: 'view:loading (skeleton)',
+  args: { state: 'loading' },
+};
+
+export const DefaultLoading: Story = {
+  name: 'view:loading (default)',
   render: () => <FinanceViewShell />,
 };
 
-function PendingChild(): never {
-  throw new Promise<void>(() => undefined);
-}
-
-export const Opening: Story = {
-  name: 'view:opening (suspense fallback)',
-  render: () => (
-    <Suspense fallback={<div className="jim-finance-loading">Loading…</div>}>
-      <PendingChild />
-    </Suspense>
-  ),
+export const Error: Story = {
+  name: 'view:error (db load failed)',
+  args: {
+    state: 'error',
+    errorMessage: 'sql-wasm-browser.wasm not found (404)',
+    onRetry: fn(),
+  },
 };

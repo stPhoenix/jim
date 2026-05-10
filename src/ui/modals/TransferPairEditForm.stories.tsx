@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { TransferPairEditForm } from './TransferPairEditForm';
 import type { Transaction } from '@/transactions/types';
+import { createTransaction } from '@/testing/fixtures';
 
 function half(
   id: string,
@@ -10,20 +11,10 @@ function half(
   date = '2026-05-01',
   currency = 'EUR',
 ): Transaction {
-  return {
-    id,
-    date,
-    original_amount: amount,
-    original_currency: currency,
-    description: 'Move to savings',
-    category: 'Transfer',
-    account_id: accountId,
+  return createTransaction(id, date, amount, currency, 'Move to savings', 'Transfer', accountId, {
     transaction_id: `bank-${id}`,
     transfer_id: 'tr-1',
-    deleted_at: null,
-    created_at: `${date}T08:00:00Z`,
-    updated_at: `${date}T08:00:00Z`,
-  };
+  });
 }
 
 const paired: readonly [Transaction, Transaction] = [

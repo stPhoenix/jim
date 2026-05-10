@@ -8,3 +8,4 @@ styles.css
 coverage/
 storybook-static/
 .gitnexus
+/sql-wasm-browser.wasm

@@ -4,36 +4,17 @@ import type { AccountsAdapter } from '@/accounts/accountsAdapter';
 import type { OpeningBalancesAdapter } from '@/openingBalances/openingBalancesAdapter';
 import type { Account, ListAccountsOptions } from '@/accounts/types';
 import type { OpeningBalance, OpeningBalanceInput } from '@/openingBalances/types';
+import { createAccount, ACCT_CHECKING, ACCT_SAVINGS } from '@/testing/fixtures';
 
 class FakeAccountsAdapter {
   private accounts: Account[] = [
-    {
-      id: 'acct-checking',
-      name: 'Checking',
-      color: '#7f6df2',
-      primary_currency: 'EUR',
-      archived_at: null,
-      created_at: '2025-01-01T00:00:00Z',
-      updated_at: '2026-04-01T12:00:00Z',
-    },
-    {
-      id: 'acct-savings',
-      name: 'Savings',
-      color: '#3aa17e',
-      primary_currency: 'EUR',
-      archived_at: null,
-      created_at: '2025-02-15T00:00:00Z',
-      updated_at: '2026-04-01T12:00:00Z',
-    },
-    {
-      id: 'acct-old-usd',
-      name: 'Legacy USD',
+    ACCT_CHECKING,
+    ACCT_SAVINGS,
+    createAccount('acct-old-usd', 'Legacy USD', {
       color: '#c43d3d',
       primary_currency: 'USD',
       archived_at: '2026-02-10T10:00:00Z',
-      created_at: '2024-06-01T00:00:00Z',
-      updated_at: '2026-02-10T10:00:00Z',
-    },
+    }),
   ];
 
   list(opts: ListAccountsOptions = {}): readonly Account[] {

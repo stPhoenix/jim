@@ -1,47 +1,23 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { TransfersSection } from './TransfersSection';
-import type { TransferRow } from '@/transfers/transferRows';
+import { createTransferRow } from '@/testing/fixtures';
 
-const paired: TransferRow = {
-  transfer_id: 'tr-paired',
-  status: 'paired',
-  date: '2026-05-01',
-  from_account_id: 'acct-checking',
-  to_account_id: 'acct-savings',
-  from_account_name: 'Checking',
-  to_account_name: 'Savings',
-  original_amount: 1000,
-  original_currency: 'EUR',
-  amount_in_main: 1000,
-};
-
-const orphan: TransferRow = {
-  transfer_id: 'tr-orphan',
-  status: 'orphan',
+const paired = createTransferRow('tr-paired', 'paired', { date: '2026-05-01' });
+const orphan = createTransferRow('tr-orphan', 'orphan', {
   date: '2026-04-22',
-  from_account_id: 'acct-checking',
   to_account_id: null,
-  from_account_name: 'Checking',
   to_account_name: null,
   original_amount: 250,
-  original_currency: 'EUR',
   amount_in_main: 250,
-};
-
-const invalid: TransferRow = {
-  transfer_id: 'tr-invalid',
-  status: 'invalid',
+});
+const invalid = createTransferRow('tr-invalid', 'invalid', {
   date: '2026-04-15',
-  from_account_id: 'acct-checking',
-  to_account_id: 'acct-savings',
-  from_account_name: 'Checking',
-  to_account_name: 'Savings',
   original_amount: 500,
   original_currency: 'USD',
   amount_in_main: null,
   invalid_reasons: ['amount-mismatch', 'date-gap'],
-};
+});
 
 const meta: Meta<typeof TransfersSection> = {
   title: 'Widgets / TransfersSection',
@@ -59,12 +35,23 @@ type Story = StoryObj<typeof TransfersSection>;
 
 export const AllPaired: Story = {
   name: 'transfers:all-paired',
-  args: { rows: [paired, { ...paired, transfer_id: 'tr-paired-2', date: '2026-04-12' }] },
+  args: { rows: [paired, createTransferRow('tr-paired-2', 'paired', { date: '2026-04-12' })] },
 };
 
 export const Orphans: Story = {
   name: 'transfers:orphans',
-  args: { rows: [orphan, { ...orphan, transfer_id: 'tr-orphan-2', date: '2026-04-09' }] },
+  args: {
+    rows: [
+      orphan,
+      createTransferRow('tr-orphan-2', 'orphan', {
+        date: '2026-04-09',
+        to_account_id: null,
+        to_account_name: null,
+        original_amount: 250,
+        amount_in_main: 250,
+      }),
+    ],
+  },
 };
 
 export const Invalid: Story = {

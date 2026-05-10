@@ -49,20 +49,25 @@ const context = await esbuild.context({
   },
 });
 
+function copyWasm() {
+  const wasmSrc = require_.resolve('sql.js/dist/sql-wasm.wasm');
+  copyFileSync(wasmSrc, 'sql-wasm-browser.wasm');
+}
+
 if (prod) {
   await context.rebuild();
-  const wasmSrc = require_.resolve('sql.js/dist/sql-wasm.wasm');
-  copyFileSync(wasmSrc, 'sql-wasm.wasm');
+  copyWasm();
   const sizeBytes = statSync('main.js').size;
-  const wasmBytes = statSync('sql-wasm.wasm').size;
+  const wasmBytes = statSync('sql-wasm-browser.wasm').size;
   const sizeKb = (sizeBytes / 1024).toFixed(1);
   const wasmKb = (wasmBytes / 1024).toFixed(1);
   const budgetKb = 1024;
   const headroomKb = (budgetKb - Number(sizeKb)).toFixed(1);
   console.log(
-    `[bundle] main.js = ${sizeKb} KB (budget ${budgetKb} KB, headroom ${headroomKb} KB); sql-wasm.wasm = ${wasmKb} KB (sidecar)`,
+    `[bundle] main.js = ${sizeKb} KB (budget ${budgetKb} KB, headroom ${headroomKb} KB); sql-wasm-browser.wasm = ${wasmKb} KB (sidecar)`,
   );
   await context.dispose();
 } else {
+  copyWasm();
   await context.watch();
 }

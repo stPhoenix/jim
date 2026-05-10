@@ -1,16 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { DashboardShell } from './DashboardShell';
+import { DEFAULT_ACCOUNT_OPTIONS } from '@/testing/fixtures';
 
 const meta: Meta<typeof DashboardShell> = {
   title: 'Dashboard / DashboardShell',
   component: DashboardShell,
   parameters: { layout: 'fullscreen' },
   args: {
-    availableAccounts: [
-      { id: 'acct-checking', name: 'Checking' },
-      { id: 'acct-savings', name: 'Savings' },
-    ],
+    availableAccounts: DEFAULT_ACCOUNT_OPTIONS.slice(0, 2),
     availableCategories: ['Groceries', 'Dining', 'Salary'],
     availableCurrencies: ['EUR', 'USD'],
     mainCurrency: 'EUR',
