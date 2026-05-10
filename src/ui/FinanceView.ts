@@ -17,16 +17,25 @@ export interface FinanceViewDeps {
   readonly fxProvider: FxProvider;
   readonly mainCurrency: string;
   readonly onImportCsv?: () => void;
+  readonly onChangeMainCurrency?: (currency: string) => void;
 }
 
 export class FinanceView extends ItemView {
   private root: Root | null = null;
   private dbInstance: FinanceDb | null = null;
-  private readonly deps: FinanceViewDeps;
+  private deps: FinanceViewDeps;
+  private mainCurrency: string;
 
   constructor(leaf: WorkspaceLeaf, deps: FinanceViewDeps) {
     super(leaf);
     this.deps = deps;
+    this.mainCurrency = deps.mainCurrency;
+  }
+
+  setMainCurrency(currency: string): void {
+    if (currency === this.mainCurrency) return;
+    this.mainCurrency = currency;
+    void this.renderBody();
   }
 
   getViewType(): string {
@@ -64,21 +73,7 @@ export class FinanceView extends ItemView {
 
     try {
       this.dbInstance = await this.deps.dbProvider();
-      if (!this.root) return;
-      this.root.render(
-        createElement(
-          LoggerContext.Provider,
-          { value: this.deps.logger },
-          createElement(FinanceViewBody, {
-            db: this.dbInstance,
-            mainCurrency: this.deps.mainCurrency,
-            fxProvider: this.deps.fxProvider,
-            logger: this.deps.logger,
-            app: this.app,
-            onImportCsv: this.deps.onImportCsv,
-          }),
-        ),
-      );
+      this.renderBody();
     } catch (error) {
       if (!this.root) return;
       this.deps.logger.error('view.dbLoadFailed', { error: String(error) });
@@ -96,6 +91,25 @@ export class FinanceView extends ItemView {
         ),
       );
     }
+  }
+
+  private renderBody(): void {
+    if (!this.root || !this.dbInstance) return;
+    this.root.render(
+      createElement(
+        LoggerContext.Provider,
+        { value: this.deps.logger },
+        createElement(FinanceViewBody, {
+          db: this.dbInstance,
+          mainCurrency: this.mainCurrency,
+          fxProvider: this.deps.fxProvider,
+          logger: this.deps.logger,
+          app: this.app,
+          onImportCsv: this.deps.onImportCsv,
+          onChangeMainCurrency: this.deps.onChangeMainCurrency,
+        }),
+      ),
+    );
   }
 
   async onClose(): Promise<void> {

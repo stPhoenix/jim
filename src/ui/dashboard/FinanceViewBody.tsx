@@ -50,6 +50,7 @@ export interface FinanceViewBodyProps {
   readonly logger: Logger;
   readonly app: App;
   readonly onImportCsv?: () => void;
+  readonly onChangeMainCurrency?: (currency: string) => void;
 }
 
 interface DashboardSnapshot {
@@ -70,6 +71,8 @@ interface DashboardSnapshot {
   readonly ratePendingIds: ReadonlySet<string>;
   readonly transferRows: TransferRow[];
   readonly transferHalvesById: ReadonlyMap<string, readonly Transaction[]>;
+  readonly allCategories: readonly string[];
+  readonly allCurrencies: readonly string[];
 }
 
 export function FinanceViewBody({
@@ -79,6 +82,7 @@ export function FinanceViewBody({
   logger,
   app,
   onImportCsv,
+  onChangeMainCurrency,
 }: FinanceViewBodyProps) {
   const filters = useFinanceFilterStore(
     useShallow((s) => ({
@@ -212,6 +216,11 @@ export function FinanceViewBody({
         transferHalvesById.set(tid, status.halves);
       }
 
+      const allCategories = Array.from(new Set(allTxns.map((t) => t.category))).sort();
+      const allCurrencies = Array.from(
+        new Set([mainCurrency, ...allTxns.map((t) => t.original_currency)]),
+      ).sort();
+
       if (cancelled) return;
       setSnapshot({
         accounts: accountList,
@@ -231,6 +240,8 @@ export function FinanceViewBody({
         ratePendingIds,
         transferRows,
         transferHalvesById,
+        allCategories,
+        allCurrencies,
       });
     })();
     return () => {
@@ -341,9 +352,11 @@ export function FinanceViewBody({
     const accounts = snapshot.accounts
       .filter((a) => a.archived_at === null)
       .map((a) => ({ id: a.id, name: a.name }));
-    const categories = Array.from(new Set(snapshot.txns.map((t) => t.category))).sort();
-    const currencies = Array.from(new Set(snapshot.txns.map((t) => t.original_currency))).sort();
-    return { accounts, categories, currencies };
+    return {
+      accounts,
+      categories: snapshot.allCategories,
+      currencies: snapshot.allCurrencies,
+    };
   }, [snapshot]);
 
   const balanceSlot = snapshot ? (
@@ -379,6 +392,7 @@ export function FinanceViewBody({
       loading={snapshot === null}
       hasAnyData={hasAnyData}
       onImportCsv={handleImport}
+      onChangeMainCurrency={onChangeMainCurrency}
       slots={{
         balanceWidget: balanceSlot,
         cashflowWidget: snapshot ? (

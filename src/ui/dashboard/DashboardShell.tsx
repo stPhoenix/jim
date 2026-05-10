@@ -18,6 +18,7 @@ export interface DashboardShellProps {
   readonly mainCurrency: string;
   readonly visibleTxnCount: number;
   readonly onImportCsv?: () => void;
+  readonly onChangeMainCurrency?: (currency: string) => void;
   readonly slots?: DashboardSlots;
   readonly loading?: boolean;
   readonly hasAnyData?: boolean;
@@ -28,33 +29,39 @@ export function DashboardShell(props: DashboardShellProps) {
   const slots = props.slots ?? {};
   const hasAnyData = props.hasAnyData ?? true;
 
+  const filterBar = (
+    <FilterBar
+      availableAccounts={props.availableAccounts}
+      availableCategories={props.availableCategories}
+      availableCurrencies={props.availableCurrencies}
+      mainCurrency={props.mainCurrency}
+      onImportCsv={props.onImportCsv}
+      onChangeMainCurrency={props.onChangeMainCurrency}
+    />
+  );
+
   return (
     <div className="jim-dashboard">
-      <FilterBar
-        availableAccounts={props.availableAccounts}
-        availableCategories={props.availableCategories}
-        availableCurrencies={props.availableCurrencies}
-        mainCurrency={props.mainCurrency}
-        onImportCsv={props.onImportCsv}
-      />
-
       {props.loading ? (
-        <DashboardLoadingGrid balanceSlot={slots.balanceWidget} />
+        <DashboardLoadingGrid balanceSlot={slots.balanceWidget} filterBar={filterBar} />
       ) : empty ? (
-        <EmptyState
-          icon={<Inbox size={28} aria-hidden />}
-          title={hasAnyData ? 'No transactions match the current filters' : 'No transactions yet'}
-          hint={
-            hasAnyData
-              ? 'Adjust the date range or clear filters to see your data.'
-              : 'Import a CSV to get started — sample CSV available in settings.'
-          }
-          cta={
-            !hasAnyData && props.onImportCsv
-              ? { label: 'Import CSV', onClick: props.onImportCsv, variant: 'primary' }
-              : undefined
-          }
-        />
+        <>
+          {filterBar}
+          <EmptyState
+            icon={<Inbox size={28} aria-hidden />}
+            title={hasAnyData ? 'No transactions match the current filters' : 'No transactions yet'}
+            hint={
+              hasAnyData
+                ? 'Adjust the date range or clear filters to see your data.'
+                : 'Import a CSV to get started — sample CSV available in settings.'
+            }
+            cta={
+              !hasAnyData && props.onImportCsv
+                ? { label: 'Import CSV', onClick: props.onImportCsv, variant: 'primary' }
+                : undefined
+            }
+          />
+        </>
       ) : (
         <>
           <section className="jim-widgets-row" aria-label="Overview">
@@ -68,6 +75,7 @@ export function DashboardShell(props: DashboardShellProps) {
           <section className="jim-charts-row" aria-label="Breakdown">
             {slots.pies ?? <WidgetSkeleton label="Pie charts" />}
           </section>
+          {filterBar}
           <section className="jim-table-section" aria-label="Transactions">
             {slots.table ?? <WidgetSkeleton label="Transactions" tall />}
           </section>
@@ -82,9 +90,10 @@ export function DashboardShell(props: DashboardShellProps) {
 
 interface DashboardLoadingGridProps {
   readonly balanceSlot?: ReactNode;
+  readonly filterBar?: ReactNode;
 }
 
-function DashboardLoadingGrid({ balanceSlot }: DashboardLoadingGridProps) {
+function DashboardLoadingGrid({ balanceSlot, filterBar }: DashboardLoadingGridProps) {
   return (
     <>
       <section className="jim-widgets-row" aria-label="Overview" aria-busy>
@@ -96,6 +105,7 @@ function DashboardLoadingGrid({ balanceSlot }: DashboardLoadingGridProps) {
       <section className="jim-charts-row" aria-busy>
         <WidgetSkeleton label="Pie charts" />
       </section>
+      {filterBar}
       <section className="jim-table-section" aria-busy>
         <WidgetSkeleton label="Transactions" tall />
       </section>

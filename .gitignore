@@ -9,3 +9,7 @@ coverage/
 storybook-static/
 .gitnexus
 /sql-wasm-browser.wasm
+/ingest.csv
+/imgs/
+/data.json
+/.claude/skills/gitnexus/

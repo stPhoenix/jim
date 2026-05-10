@@ -61,6 +61,9 @@ export default class JimPlugin extends Plugin {
           onImportCsv: () => {
             void this.runImportCsv();
           },
+          onChangeMainCurrency: (currency) => {
+            void this.changeMainCurrency(currency);
+          },
         }),
     );
 
@@ -263,12 +266,9 @@ export default class JimPlugin extends Plugin {
       logger: this.logger,
     });
     await this.runFxBackfillFromDb();
-    // Force-reopen the dashboard view so it picks up the new mainCurrency.
     const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_FINANCE)[0];
-    if (leaf) {
-      await leaf.setViewState({ type: VIEW_TYPE_FINANCE, active: true });
-      this.app.workspace.revealLeaf(leaf);
-    }
+    const view = leaf?.view;
+    if (view instanceof FinanceView) view.setMainCurrency(currency);
   }
 
   private async openAccountMgmt(): Promise<void> {
@@ -319,7 +319,7 @@ export default class JimPlugin extends Plugin {
       const report = await backfillFxRates(pairs, {
         provider: this.getFxProvider(),
         cache,
-        mainCurrency: DEFAULT_MAIN_CURRENCY,
+        mainCurrency: this.settings.mainCurrency,
         logger: this.logger,
       });
       if (report.failed.length > 0) {

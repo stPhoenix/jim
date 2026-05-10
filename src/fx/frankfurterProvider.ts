@@ -31,7 +31,7 @@ export class FrankfurterProvider implements FxProvider {
     this.logger = options.logger;
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '');
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-    this.fetchImpl = options.fetch ?? fetch;
+    this.fetchImpl = options.fetch ?? fetch.bind(globalThis);
     this.clock = options.clock ?? (() => new Date());
   }
 
