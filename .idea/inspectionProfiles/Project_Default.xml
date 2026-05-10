@@ -1,0 +1,61 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="Eslint" enabled="true" level="WARNING" enabled_by_default="true" />
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="langchain" />
+          <option value="langchain-core" />
+          <option value="langchain-google-genai" />
+          <option value="langchain-openai" />
+          <option value="langfuse" />
+          <option value="azure-storage-blob" />
+          <option value="couchbase" />
+          <option value="eventregistry" />
+          <option value="fast-langdetect" />
+          <option value="fsspec" />
+          <option value="great-expectations" />
+          <option value="httpx" />
+          <option value="json-repair" />
+          <option value="langchain-community" />
+          <option value="mysql-connector-python" />
+          <option value="nest-asyncio" />
+          <option value="numexpr" />
+          <option value="numpy" />
+          <option value="openpyxl" />
+          <option value="paramiko" />
+          <option value="psycopg2-binary" />
+          <option value="pyarrow" />
+          <option value="pycountry" />
+          <option value="pydantic" />
+          <option value="s3fs" />
+          <option value="slack-sdk" />
+          <option value="ta-lib" />
+          <option value="tiktoken" />
+          <option value="django" />
+          <option value="django-cors-headers" />
+          <option value="djangorestframework" />
+          <option value="drf-spectacular" />
+          <option value="firebase-admin" />
+          <option value="gunicorn" />
+          <option value="psycopg" />
+          <option value="pytest" />
+          <option value="pytest-django" />
+          <option value="redis" />
+          <option value="ruff" />
+          <option value="whitenoise" />
+          <option value="pre-commit" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyStubPackagesAdvertiser" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="pandas" />
+          <option value="boto3" />
+        </list>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>
