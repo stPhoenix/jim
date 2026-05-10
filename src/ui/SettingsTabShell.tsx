@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export interface SettingsTabShellProps {
   readonly onDownloadSample: () => Promise<{ status: 'written' | 'aborted'; path: string }>;
@@ -57,98 +57,141 @@ export function SettingsTabShell(props: SettingsTabShellProps) {
     });
 
   return (
-    <section className="jim-settings-placeholder">
-      <h2>CSV import</h2>
-      <p>Pick a CSV file matching the documented schema to import transactions.</p>
-      <button
-        type="button"
-        className="jim-settings-button"
-        onClick={() => void handleImport()}
-        disabled={busy !== null}
-      >
-        {busy === 'import' ? 'Importing…' : 'Import CSV'}
-      </button>
+    <section className="jim-settings-root">
+      <header>
+        <h2 className="jim-form-title">Jim — Finance settings</h2>
+        <p className="jim-form-helper">
+          Configure currency, retention, and CSV import behaviour for the Jim plugin.
+        </p>
+      </header>
 
-      <h2>Sample CSV</h2>
-      <p>Download a sample CSV file showing the exact column layout the importer expects.</p>
-      <button
-        type="button"
-        className="jim-settings-button"
-        onClick={() => void handleDownload()}
-        disabled={busy !== null}
+      <SettingsSection
+        title="CSV import"
+        helper="Pick a CSV file matching the documented schema to import transactions."
       >
-        {busy === 'download' ? 'Working…' : 'Download sample CSV'}
-      </button>
-
-      <h2>Accounts</h2>
-      <p>Rename, color, archive accounts and edit opening-balance entries.</p>
-      <button
-        type="button"
-        className="jim-settings-button"
-        onClick={props.onManageAccounts}
-        disabled={busy !== null}
-      >
-        Manage accounts
-      </button>
-
-      <h2>Retention</h2>
-      <p>Hard-delete soft-deleted transactions older than the retention window.</p>
-      <label className="jim-settings-inline">
-        <span>Retention days</span>
-        <input
-          type="number"
-          min={1}
-          value={props.retentionDays}
-          onChange={(e) => props.onChangeRetentionDays?.(Math.max(1, Number(e.target.value)))}
-        />
-      </label>
-      <button
-        type="button"
-        className="jim-settings-button"
-        onClick={() => void handleSweep()}
-        disabled={busy !== null}
-      >
-        {busy === 'sweep' ? 'Sweeping…' : 'Run retention sweep now'}
-      </button>
-
-      <h2>FX</h2>
-      <p>Main currency, provider, and rate cache tools.</p>
-      <label className="jim-settings-inline">
-        <span>Main currency</span>
-        <input
-          maxLength={3}
-          value={props.mainCurrency}
-          onChange={(e) => props.onChangeMainCurrency?.(e.target.value.toUpperCase())}
-        />
-      </label>
-      <p className="jim-settings-readonly">
-        Provider: <code>{props.fxProviderName}</code>
-      </p>
-      <p className="jim-settings-readonly">
-        DB path: <code>{props.dbPath}</code>
-      </p>
-      {props.onRefetchFx && (
         <button
           type="button"
           className="jim-settings-button"
-          onClick={() => void handleRefetch()}
+          onClick={() => void handleImport()}
           disabled={busy !== null}
         >
-          {busy === 'refetch' ? 'Refetching…' : 'Re-fetch missing FX rates'}
+          {busy === 'import' ? 'Importing…' : 'Import CSV'}
         </button>
-      )}
-      {props.onOpenFxInspector && (
+      </SettingsSection>
+
+      <SettingsSection
+        title="Sample CSV"
+        helper="Download a sample CSV file showing the exact column layout the importer expects."
+      >
         <button
           type="button"
-          className="jim-settings-button"
-          onClick={props.onOpenFxInspector}
+          className="jim-settings-button jim-secondary"
+          onClick={() => void handleDownload()}
           disabled={busy !== null}
         >
-          Open FX rate inspector
+          {busy === 'download' ? 'Working…' : 'Download sample CSV'}
         </button>
-      )}
+      </SettingsSection>
 
-      {last !== null && <p className="jim-settings-status">{last}</p>}
+      <SettingsSection
+        title="Accounts"
+        helper="Rename, color, archive accounts and edit opening-balance entries."
+      >
+        <button
+          type="button"
+          className="jim-settings-button jim-secondary"
+          onClick={props.onManageAccounts}
+          disabled={busy !== null}
+        >
+          Manage accounts
+        </button>
+      </SettingsSection>
+
+      <SettingsSection
+        title="Retention"
+        helper="Hard-delete soft-deleted transactions older than the retention window."
+      >
+        <label className="jim-settings-inline">
+          <span>Retention days</span>
+          <input
+            type="number"
+            min={1}
+            value={props.retentionDays}
+            onChange={(e) => props.onChangeRetentionDays?.(Math.max(1, Number(e.target.value)))}
+          />
+        </label>
+        <button
+          type="button"
+          className="jim-settings-button jim-secondary"
+          onClick={() => void handleSweep()}
+          disabled={busy !== null}
+        >
+          {busy === 'sweep' ? 'Sweeping…' : 'Run retention sweep now'}
+        </button>
+      </SettingsSection>
+
+      <SettingsSection title="FX" helper="Main currency, provider, and rate-cache tools.">
+        <label className="jim-settings-inline">
+          <span>Main currency</span>
+          <input
+            maxLength={3}
+            value={props.mainCurrency}
+            onChange={(e) => props.onChangeMainCurrency?.(e.target.value.toUpperCase())}
+          />
+        </label>
+        <p className="jim-settings-readonly">
+          Provider: <code>{props.fxProviderName}</code>
+        </p>
+        <p className="jim-settings-readonly">
+          DB path: <code>{props.dbPath}</code>
+        </p>
+        <span className="jim-action-cluster">
+          {props.onRefetchFx && (
+            <button
+              type="button"
+              className="jim-settings-button jim-secondary"
+              onClick={() => void handleRefetch()}
+              disabled={busy !== null}
+            >
+              {busy === 'refetch' ? 'Refetching…' : 'Re-fetch missing FX rates'}
+            </button>
+          )}
+          {props.onOpenFxInspector && (
+            <button
+              type="button"
+              className="jim-settings-button jim-tertiary"
+              onClick={props.onOpenFxInspector}
+              disabled={busy !== null}
+            >
+              Open FX rate inspector
+            </button>
+          )}
+        </span>
+      </SettingsSection>
+
+      {last !== null && (
+        <p className="jim-settings-status" role="status">
+          {last}
+        </p>
+      )}
+    </section>
+  );
+}
+
+interface SettingsSectionProps {
+  readonly title: string;
+  readonly helper?: string;
+  readonly children: ReactNode;
+}
+
+function SettingsSection({ title, helper, children }: SettingsSectionProps) {
+  return (
+    <section className="jim-panel-section jim-settings-section">
+      <div className="jim-panel-section-title">
+        <h3>{title}</h3>
+        {helper && <p className="jim-form-helper">{helper}</p>}
+      </div>
+      <div className="jim-settings-section-body">{children}</div>
     </section>
   );
 }

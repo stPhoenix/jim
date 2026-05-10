@@ -26,9 +26,12 @@ export function AccountMgmtPanel(props: AccountMgmtPanelProps) {
 
   return (
     <section className="jim-account-panel">
-      <header>
-        <h2>Accounts</h2>
-        <label>
+      <header className="jim-panel-section jim-panel-section--header">
+        <div className="jim-panel-section-title">
+          <h2 className="jim-form-title">Accounts ({list.length})</h2>
+          <p className="jim-form-helper">Rename, recolor, archive, and edit opening balances.</p>
+        </div>
+        <label className="jim-settings-inline">
           <input
             type="checkbox"
             checked={includeArchived}
@@ -80,47 +83,61 @@ function AccountRow({ account, accounts, openingBalances, onChange }: AccountRow
     onChange();
   };
 
+  const archived = account.archived_at !== null;
+
   return (
-    <li className={`jim-account-row ${account.archived_at !== null ? 'jim-archived' : ''}`}>
+    <li className={`jim-account-row ${archived ? 'jim-archived' : ''}`}>
+      <div className="jim-account-row-header">
+        <span className="jim-account-name-label">{account.name}</span>
+        {archived && <span className="jim-badge">Archived</span>}
+      </div>
       <div className="jim-account-fields">
-        <input value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          value={name}
+          aria-label={`Rename ${account.name}`}
+          onChange={(e) => setName(e.target.value)}
+        />
         <input
           type="color"
+          aria-label={`Color for ${account.name}`}
           value={normaliseHex(color)}
           onChange={(e) => setColor(e.target.value)}
         />
         <input
           maxLength={3}
+          aria-label={`Primary currency for ${account.name}`}
           value={primaryCurrency}
           onChange={(e) => setPrimaryCurrency(e.target.value.toUpperCase())}
         />
-        <button type="button" onClick={save}>
-          Save
-        </button>
-        {account.archived_at === null ? (
-          <button
-            type="button"
-            onClick={() => {
-              accounts.archive(account.id);
-              onChange();
-            }}
-          >
-            Archive
+        <span className="jim-action-cluster">
+          <button type="button" className="jim-primary" onClick={save}>
+            Save
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              accounts.unarchive(account.id);
-              onChange();
-            }}
-          >
-            Unarchive
+          {archived ? (
+            <button
+              type="button"
+              onClick={() => {
+                accounts.unarchive(account.id);
+                onChange();
+              }}
+            >
+              Unarchive
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                accounts.archive(account.id);
+                onChange();
+              }}
+            >
+              Archive
+            </button>
+          )}
+          <button type="button" onClick={() => setShowLedger((v) => !v)}>
+            {showLedger ? 'Hide ledger' : 'Opening balances'}
           </button>
-        )}
-        <button type="button" onClick={() => setShowLedger((v) => !v)}>
-          {showLedger ? 'Hide ledger' : 'Opening balances'}
-        </button>
+        </span>
       </div>
       {showLedger && (
         <OpeningBalanceLedger
@@ -161,52 +178,76 @@ function OpeningBalanceLedger({ account, openingBalances, onChange }: LedgerProp
   return (
     <div className="jim-ob-ledger">
       <h4>Opening balances</h4>
-      <ul>
-        {entries.map((e) => (
-          <li key={e.id} className="jim-ob-row">
-            <span>{e.date}</span>
-            <span>
-              {e.amount.toFixed(2)} {e.currency}
-            </span>
-            <span>{e.note ?? ''}</span>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm(`Delete opening balance from ${e.date}?`)) {
-                  openingBalances.delete(e.id);
-                  refresh();
-                }
-              }}
-            >
-              Delete
-            </button>
-          </li>
-        ))}
-      </ul>
+      {entries.length === 0 ? (
+        <p className="jim-empty-hint">No opening balance entries yet.</p>
+      ) : (
+        <table className="jim-table jim-ob-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Amount</th>
+              <th>Currency</th>
+              <th>Note</th>
+              <th>
+                <span className="jim-sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((e) => (
+              <tr key={e.id}>
+                <td>{e.date}</td>
+                <td className="jim-cell-num">{e.amount.toFixed(2)}</td>
+                <td>{e.currency}</td>
+                <td>{e.note ?? ''}</td>
+                <td className="jim-cell-actions">
+                  <button
+                    type="button"
+                    className="jim-action-btn"
+                    onClick={() => {
+                      if (window.confirm(`Delete opening balance from ${e.date}?`)) {
+                        openingBalances.delete(e.id);
+                        refresh();
+                      }
+                    }}
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <div className="jim-ob-add">
         <input
           type="date"
+          aria-label="Opening balance date"
           value={draft.date}
           onChange={(ev) => setDraft({ ...draft, date: ev.target.value })}
         />
         <input
           type="number"
           step="0.01"
+          aria-label="Opening balance amount"
           value={draft.amount}
           onChange={(ev) => setDraft({ ...draft, amount: Number(ev.target.value) })}
         />
         <input
           maxLength={3}
+          aria-label="Opening balance currency"
           value={draft.currency}
           onChange={(ev) => setDraft({ ...draft, currency: ev.target.value.toUpperCase() })}
         />
         <input
           placeholder="note"
+          aria-label="Opening balance note"
           value={draft.note}
           onChange={(ev) => setDraft({ ...draft, note: ev.target.value })}
         />
         <button
           type="button"
+          className="jim-primary"
           onClick={() => {
             openingBalances.add(account.id, {
               date: draft.date,

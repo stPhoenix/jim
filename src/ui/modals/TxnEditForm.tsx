@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { txnFormSchema, type TxnFormValues } from '@/ui/modals/txnFormSchema';
 
 export interface TxnEditFormAccount {
@@ -48,59 +48,113 @@ export function TxnEditForm(props: TxnEditFormProps) {
         void handleSubmit();
       }}
     >
-      <h2 className="jim-form-title">
-        {props.mode === 'create' ? 'Create transaction' : 'Edit transaction'}
-      </h2>
-      <Field label="Date" error={errors.date}>
-        <input type="date" value={values.date} onChange={(e) => update('date', e.target.value)} />
+      <header>
+        <h2 className="jim-form-title">
+          {props.mode === 'create' ? 'Create transaction' : 'Edit transaction'}
+        </h2>
+        <p className="jim-form-helper">Adjust amount, category, account, or transfer linkage.</p>
+      </header>
+      <Field label="Date" required error={errors.date}>
+        {(id, describedBy) => (
+          <input
+            id={id}
+            type="date"
+            value={values.date}
+            aria-describedby={describedBy}
+            aria-invalid={!!errors.date}
+            onChange={(e) => update('date', e.target.value)}
+          />
+        )}
       </Field>
-      <Field label="Original amount" error={errors.original_amount}>
-        <input
-          type="number"
-          step="0.01"
-          value={values.original_amount}
-          onChange={(e) => update('original_amount', Number(e.target.value))}
-        />
+      <Field label="Original amount" required error={errors.original_amount}>
+        {(id, describedBy) => (
+          <input
+            id={id}
+            type="number"
+            step="0.01"
+            value={values.original_amount}
+            aria-describedby={describedBy}
+            aria-invalid={!!errors.original_amount}
+            onChange={(e) => update('original_amount', Number(e.target.value))}
+          />
+        )}
       </Field>
-      <Field label="Currency" error={errors.original_currency}>
-        <input
-          value={values.original_currency}
-          maxLength={3}
-          onChange={(e) => update('original_currency', e.target.value.toUpperCase())}
-        />
+      <Field label="Currency" required error={errors.original_currency}>
+        {(id, describedBy) => (
+          <input
+            id={id}
+            value={values.original_currency}
+            maxLength={3}
+            aria-describedby={describedBy}
+            aria-invalid={!!errors.original_currency}
+            onChange={(e) => update('original_currency', e.target.value.toUpperCase())}
+          />
+        )}
       </Field>
-      <Field label="Category" error={errors.category}>
-        <input value={values.category} onChange={(e) => update('category', e.target.value)} />
+      <Field label="Category" required error={errors.category}>
+        {(id, describedBy) => (
+          <input
+            id={id}
+            value={values.category}
+            aria-describedby={describedBy}
+            aria-invalid={!!errors.category}
+            onChange={(e) => update('category', e.target.value)}
+          />
+        )}
       </Field>
       <Field label="Description" error={errors.description}>
-        <input value={values.description} onChange={(e) => update('description', e.target.value)} />
+        {(id, describedBy) => (
+          <input
+            id={id}
+            value={values.description}
+            aria-describedby={describedBy}
+            onChange={(e) => update('description', e.target.value)}
+          />
+        )}
       </Field>
-      <Field label="Account" error={errors.account_id}>
-        <select value={values.account_id} onChange={(e) => update('account_id', e.target.value)}>
-          {props.accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+      <Field label="Account" required error={errors.account_id}>
+        {(id, describedBy) => (
+          <select
+            id={id}
+            value={values.account_id}
+            aria-describedby={describedBy}
+            aria-invalid={!!errors.account_id}
+            onChange={(e) => update('account_id', e.target.value)}
+          >
+            {props.accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        )}
       </Field>
-      <Field label="External transaction id">
-        <input
-          value={values.transaction_id}
-          onChange={(e) => {
-            setTouchedTxnId(true);
-            update('transaction_id', e.target.value);
-          }}
-        />
-        {touchedTxnId && <p className="jim-warn">⚠ external bank id — change with care</p>}
+      <Field
+        label="External transaction id"
+        helper={touchedTxnId ? '⚠ external bank id — change with care' : undefined}
+        helperTone="warn"
+      >
+        {(id) => (
+          <input
+            id={id}
+            value={values.transaction_id}
+            onChange={(e) => {
+              setTouchedTxnId(true);
+              update('transaction_id', e.target.value);
+            }}
+          />
+        )}
       </Field>
       <Field label="Transfer id">
-        <input value={values.transfer_id} onChange={(e) => update('transfer_id', e.target.value)} />
+        {(id) => (
+          <input
+            id={id}
+            value={values.transfer_id}
+            onChange={(e) => update('transfer_id', e.target.value)}
+          />
+        )}
       </Field>
       <footer className="jim-form-actions">
-        <button type="button" className="jim-secondary" onClick={props.onCancel}>
-          Cancel
-        </button>
         {props.mode === 'edit' && props.onSoftDelete && (
           <button
             type="button"
@@ -111,6 +165,10 @@ export function TxnEditForm(props: TxnEditFormProps) {
             Soft delete
           </button>
         )}
+        <span className="jim-form-actions-spacer" />
+        <button type="button" className="jim-tertiary" onClick={props.onCancel}>
+          Cancel
+        </button>
         <button type="submit" className="jim-primary" disabled={!validation.success || busy}>
           {busy ? 'Saving…' : 'Save'}
         </button>
@@ -121,16 +179,41 @@ export function TxnEditForm(props: TxnEditFormProps) {
 
 interface FieldProps {
   readonly label: string;
+  readonly required?: boolean;
   readonly error?: string;
-  readonly children: React.ReactNode;
+  readonly helper?: string;
+  readonly helperTone?: 'warn' | 'muted';
+  readonly children: (id: string, describedBy: string | undefined) => ReactNode;
 }
 
-function Field({ label, error, children }: FieldProps) {
+function Field({ label, required, error, helper, helperTone = 'muted', children }: FieldProps) {
+  const id = useId();
+  const errorId = `${id}-err`;
+  const helperId = `${id}-help`;
+  const describedBy =
+    [error ? errorId : null, helper ? helperId : null].filter(Boolean).join(' ') || undefined;
   return (
-    <label className="jim-form-field">
-      <span className="jim-form-label">{label}</span>
-      {children}
-      {error && <span className="jim-form-error">{error}</span>}
+    <label className="jim-form-field" htmlFor={id}>
+      <span className="jim-form-label">
+        {label}
+        {required && (
+          <span className="jim-form-required" aria-hidden>
+            {' '}
+            *
+          </span>
+        )}
+      </span>
+      {children(id, describedBy)}
+      {helper && (
+        <span id={helperId} className={helperTone === 'warn' ? 'jim-warn' : 'jim-form-helper'}>
+          {helper}
+        </span>
+      )}
+      {error && (
+        <span id={errorId} className="jim-form-error" role="alert">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

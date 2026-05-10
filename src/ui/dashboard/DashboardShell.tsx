@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Inbox } from 'lucide-react';
 import { FilterBar } from '@/ui/dashboard/FilterBar';
 import { EmptyState } from '@/ui/dashboard/EmptyState';
 
@@ -18,11 +19,14 @@ export interface DashboardShellProps {
   readonly visibleTxnCount: number;
   readonly onImportCsv?: () => void;
   readonly slots?: DashboardSlots;
+  readonly loading?: boolean;
+  readonly hasAnyData?: boolean;
 }
 
 export function DashboardShell(props: DashboardShellProps) {
   const empty = props.visibleTxnCount === 0;
   const slots = props.slots ?? {};
+  const hasAnyData = props.hasAnyData ?? true;
 
   return (
     <div className="jim-dashboard">
@@ -34,32 +38,86 @@ export function DashboardShell(props: DashboardShellProps) {
         onImportCsv={props.onImportCsv}
       />
 
-      {empty ? (
+      {props.loading ? (
+        <DashboardLoadingGrid balanceSlot={slots.balanceWidget} />
+      ) : empty ? (
         <EmptyState
-          title="No transactions match the current filters"
-          hint="Adjust the date range or clear filters to see your data."
+          icon={<Inbox size={28} aria-hidden />}
+          title={hasAnyData ? 'No transactions match the current filters' : 'No transactions yet'}
+          hint={
+            hasAnyData
+              ? 'Adjust the date range or clear filters to see your data.'
+              : 'Import a CSV to get started — sample CSV available in settings.'
+          }
+          cta={
+            !hasAnyData && props.onImportCsv
+              ? { label: 'Import CSV', onClick: props.onImportCsv, variant: 'primary' }
+              : undefined
+          }
         />
       ) : (
         <>
-          <section className="jim-widgets-row">
+          <section className="jim-widgets-row" aria-label="Overview">
             <div className="jim-widget-slot">
-              {slots.balanceWidget ?? <EmptyState title="Balance widget mounts here (F20)" />}
+              {slots.balanceWidget ?? <WidgetSkeleton label="Balance" />}
             </div>
             <div className="jim-widget-slot">
-              {slots.cashflowWidget ?? <EmptyState title="Cashflow widget mounts here (F22)" />}
+              {slots.cashflowWidget ?? <WidgetSkeleton label="Cashflow" />}
             </div>
           </section>
-          <section className="jim-charts-row">
-            {slots.pies ?? <EmptyState title="Pie charts mount here (F21)" />}
+          <section className="jim-charts-row" aria-label="Breakdown">
+            {slots.pies ?? <WidgetSkeleton label="Pie charts" />}
           </section>
-          <section className="jim-table-section">
-            {slots.table ?? <EmptyState title="Transactions table mounts here (F23)" />}
+          <section className="jim-table-section" aria-label="Transactions">
+            {slots.table ?? <WidgetSkeleton label="Transactions" tall />}
           </section>
-          <section className="jim-transfers-section">
-            {slots.transfersSection ?? <EmptyState title="Transfers section mounts here (F25)" />}
+          <section className="jim-transfers-section" aria-label="Transfers">
+            {slots.transfersSection ?? <WidgetSkeleton label="Transfers" />}
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+interface DashboardLoadingGridProps {
+  readonly balanceSlot?: ReactNode;
+}
+
+function DashboardLoadingGrid({ balanceSlot }: DashboardLoadingGridProps) {
+  return (
+    <>
+      <section className="jim-widgets-row" aria-label="Overview" aria-busy>
+        <div className="jim-widget-slot">{balanceSlot ?? <WidgetSkeleton label="Balance" />}</div>
+        <div className="jim-widget-slot">
+          <WidgetSkeleton label="Cashflow" />
+        </div>
+      </section>
+      <section className="jim-charts-row" aria-busy>
+        <WidgetSkeleton label="Pie charts" />
+      </section>
+      <section className="jim-table-section" aria-busy>
+        <WidgetSkeleton label="Transactions" tall />
+      </section>
+    </>
+  );
+}
+
+interface WidgetSkeletonProps {
+  readonly label: string;
+  readonly tall?: boolean;
+}
+
+function WidgetSkeleton({ label, tall = false }: WidgetSkeletonProps) {
+  return (
+    <div
+      className={`jim-widget-skeleton${tall ? ' jim-widget-skeleton--tall' : ''}`}
+      role="status"
+      aria-label={`${label} loading`}
+    >
+      <span className="jim-skeleton jim-widget-skeleton__line jim-widget-skeleton__line--title" />
+      <span className="jim-skeleton jim-widget-skeleton__line" />
+      <span className="jim-skeleton jim-widget-skeleton__line jim-widget-skeleton__line--short" />
     </div>
   );
 }

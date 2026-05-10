@@ -76,8 +76,20 @@ const fakeConverter = {
   },
 } as unknown as FxConverter;
 
+const pendingConverter = {
+  async convert(): Promise<RateResult> {
+    return { kind: 'pending', reason: 'provider unreachable' };
+  },
+} as unknown as FxConverter;
+
+const emptyDb = {
+  all<T>(): T[] {
+    return [] as unknown as T[];
+  },
+} as unknown as FinanceDb;
+
 const meta: Meta<typeof FxInspectorPanel> = {
-  title: 'F29 / FxInspectorPanel',
+  title: 'Modals / FxInspectorPanel',
   component: FxInspectorPanel,
   parameters: { layout: 'padded' },
   args: {
@@ -89,6 +101,23 @@ export default meta;
 
 type Story = StoryObj<typeof FxInspectorPanel>;
 
-export const Default: Story = {
-  name: 'fx-inspector:default',
+export const Idle: Story = { name: 'fx:idle' };
+
+export const LookupSuccess: Story = {
+  name: 'fx:lookup-success',
+};
+
+export const LookupError: Story = {
+  name: 'fx:lookup-error',
+  args: { converter: pendingConverter },
+};
+
+export const NoRates: Story = {
+  name: 'fx:no-rates',
+  args: { db: emptyDb },
+};
+
+export const NarrowViewport: Story = {
+  name: 'fx:narrow-viewport',
+  globals: { jimViewport: 'narrow' },
 };

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import type { TransferRow } from '@/transfers/transferRows';
 import { formatAmount, formatDate } from '@/format';
 
@@ -48,29 +48,40 @@ export function TransfersSection(props: TransfersSectionProps) {
   const cycle = (key: TransferSortKey) =>
     setSort((prev) => ({ key, dir: prev.key === key && prev.dir === 'asc' ? 'desc' : 'asc' }));
 
+  const headerProps = (key: TransferSortKey) => ({
+    onClick: () => cycle(key),
+    onKeyDown: (e: KeyboardEvent<HTMLTableCellElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        cycle(key);
+      }
+    },
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-sort':
+      sort.key === key
+        ? sort.dir === 'asc'
+          ? ('ascending' as const)
+          : ('descending' as const)
+        : ('none' as const),
+    className: 'jim-th',
+  });
+
   return (
     <section className="jim-transfers-section">
       <header className="jim-transfers-header">
         <h3>Transfers ({sorted.length})</h3>
       </header>
-      <div className="jim-transfers-scroll">
-        <table className="jim-transfers-table">
+      <div className="jim-table-overflow jim-transfers-scroll">
+        <table className="jim-table jim-transfers-table">
           <thead>
             <tr>
-              <th onClick={() => cycle('date')} role="button">
-                Date
-              </th>
-              <th onClick={() => cycle('from')} role="button">
-                From
-              </th>
-              <th onClick={() => cycle('to')} role="button">
-                To
-              </th>
+              <th {...headerProps('date')}>Date</th>
+              <th {...headerProps('from')}>From</th>
+              <th {...headerProps('to')}>To</th>
               <th>Original</th>
               <th>Main</th>
-              <th onClick={() => cycle('status')} role="button">
-                Status
-              </th>
+              <th {...headerProps('status')}>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -79,6 +90,15 @@ export function TransfersSection(props: TransfersSectionProps) {
                 key={row.transfer_id}
                 className={`jim-tr jim-transfer-${row.status}`}
                 onClick={() => row.status === 'paired' && props.onRowClick?.(row)}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && row.status === 'paired') {
+                    e.preventDefault();
+                    props.onRowClick?.(row);
+                  }
+                }}
+                role={row.status === 'paired' ? 'button' : undefined}
+                tabIndex={row.status === 'paired' ? 0 : -1}
+                aria-label={`Transfer on ${row.date} (${row.status})`}
               >
                 <td>{formatDate(row.date, 'short')}</td>
                 <td>{row.from_account_name ?? '—'}</td>

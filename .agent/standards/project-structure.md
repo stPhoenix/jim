@@ -74,6 +74,8 @@ src/ui/dashboard/                  Dashboard composition: DashboardShell, Filter
 src/ui/widgets/                    Read-only widgets: BalanceWidget, Pies, CashflowWidget, TxnTable, TransfersSection.
 src/ui/modals/                     Modal hosts + forms: TxnEditModal/Form, TransferPairPrompt/EditModal/Form,
                                    AccountMgmtModal/Panel, FxInspectorModal/Panel + txnFormSchema.
+src/ui/foundations/                Design-system primitives: DesignTokens (spacing/colour/typography swatches)
+                                   + ScaffoldingProbe (runtime probe asserting `.jim-root` scope is mounted).
 ```
 
 Stories sit beside their component (`Foo.tsx` + `Foo.stories.tsx`).

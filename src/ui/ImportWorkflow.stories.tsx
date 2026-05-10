@@ -36,7 +36,7 @@ function ImportWorkflowDemo({ initialStage }: ImportWorkflowDemoProps) {
   const [stage, setStage] = useState<Stage>(initialStage);
 
   return (
-    <div className="jim-import-demo" style={{ position: 'relative', minHeight: 480 }}>
+    <div className="jim-import-demo">
       <Stepper stage={stage} setStage={setStage} />
 
       <ImportPanel
@@ -63,27 +63,14 @@ interface StepperProps {
 function Stepper({ stage, setStage }: StepperProps) {
   const stages: Stage[] = ['idle', 'parsing', 'success', 'validation-error', 'transfer-gate-error'];
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: 8,
-        marginBottom: 16,
-        padding: 8,
-        border: '1px dashed var(--background-modifier-border, #444)',
-        borderRadius: 4,
-      }}
-    >
-      <span style={{ alignSelf: 'center', fontSize: 12, opacity: 0.7 }}>Demo stage:</span>
+    <div className="jim-import-stepper">
+      <span className="jim-import-stepper-label">Demo stage:</span>
       {stages.map((s) => (
         <button
           key={s}
           type="button"
-          className={`jim-settings-button ${s === stage ? 'jim-stage-active' : ''}`}
+          className={`jim-settings-button jim-import-stage-btn${s === stage ? ' jim-import-stage-active' : ''}`}
           onClick={() => setStage(s)}
-          style={{
-            opacity: s === stage ? 1 : 0.6,
-            border: s === stage ? '1px solid var(--interactive-accent, #7f6df2)' : undefined,
-          }}
         >
           {s}
         </button>
@@ -114,24 +101,16 @@ function ImportPanel({ onPickFile, onDownloadSample, disabled }: ImportPanelProp
 
       <h2>Sample CSV</h2>
       <p>Download a sample CSV file showing the exact column layout the importer expects.</p>
-      <button type="button" className="jim-settings-button" onClick={onDownloadSample}>
+      <button
+        type="button"
+        className="jim-settings-button jim-secondary"
+        onClick={onDownloadSample}
+      >
         Download sample CSV
       </button>
-      <details style={{ marginTop: 8 }}>
-        <summary style={{ cursor: 'pointer', fontSize: 12, opacity: 0.7 }}>
-          Preview sample CSV
-        </summary>
-        <pre
-          style={{
-            background: 'var(--background-secondary, #2a2a2a)',
-            padding: 8,
-            borderRadius: 4,
-            fontSize: 11,
-            overflow: 'auto',
-          }}
-        >
-          {SAMPLE_CSV}
-        </pre>
+      <details>
+        <summary className="jim-import-sample-summary">Preview sample CSV</summary>
+        <pre className="jim-import-sample-pre">{SAMPLE_CSV}</pre>
       </details>
     </section>
   );
@@ -143,38 +122,34 @@ interface ResultPanelProps {
 
 function ResultPanel({ summary }: ResultPanelProps) {
   return (
-    <section
-      role="status"
-      style={{
-        marginTop: 16,
-        padding: 12,
-        border: '1px solid var(--color-green, #3aa17e)',
-        borderRadius: 4,
-        background: 'rgba(58, 161, 126, 0.08)',
-      }}
-    >
-      <h3 style={{ marginTop: 0, color: 'var(--color-green, #3aa17e)' }}>Import succeeded</h3>
-      <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: 13 }}>
+    <section role="status" className="jim-import-section jim-import-result">
+      <h3>Import succeeded</h3>
+      <ul className="jim-import-summary">
         <li>
-          Imported rows: <strong>{summary.importedRows}</strong>
+          <span>Imported rows</span>
+          <strong>{summary.importedRows}</strong>
         </li>
         <li>
-          New accounts: <strong>{summary.newAccounts}</strong>
+          <span>New accounts</span>
+          <strong>{summary.newAccounts}</strong>
         </li>
         <li>
-          Enriched rows: <strong>{summary.enrichedRows}</strong>
+          <span>Enriched rows</span>
+          <strong>{summary.enrichedRows}</strong>
         </li>
         <li>
-          Orphan transfers: <strong>{summary.orphanTransfers}</strong>
+          <span>Orphan transfers</span>
+          <strong>{summary.orphanTransfers}</strong>
         </li>
         <li>
-          FX backfill pairs queued: <strong>{summary.fxBackfillPairs.length}</strong>
+          <span>FX backfill pairs queued</span>
+          <strong>{summary.fxBackfillPairs.length}</strong>
         </li>
       </ul>
       {summary.fxBackfillPairs.length > 0 && (
-        <details style={{ marginTop: 8 }}>
-          <summary style={{ cursor: 'pointer', fontSize: 12 }}>FX pairs</summary>
-          <ul style={{ fontSize: 11, opacity: 0.85 }}>
+        <details>
+          <summary className="jim-import-sample-summary">FX pairs</summary>
+          <ul className="jim-import-fx-list">
             {summary.fxBackfillPairs.map((p) => (
               <li key={`${p.date}-${p.currency}`}>
                 {p.date} {p.currency}
@@ -193,28 +168,17 @@ interface ValidationErrorPanelProps {
 
 function ValidationErrorPanel({ errors }: ValidationErrorPanelProps) {
   return (
-    <section
-      role="alert"
-      style={{
-        marginTop: 16,
-        padding: 12,
-        border: '1px solid var(--color-red, #c43d3d)',
-        borderRadius: 4,
-        background: 'rgba(196, 61, 61, 0.08)',
-      }}
-    >
-      <h3 style={{ marginTop: 0, color: 'var(--color-red, #c43d3d)' }}>
-        Import rejected — validation errors
-      </h3>
-      <p style={{ fontSize: 13, opacity: 0.85 }}>
+    <section role="alert" className="jim-import-section jim-import-validation">
+      <h3>Import rejected — validation errors</h3>
+      <p className="jim-import-helper-paragraph">
         No rows were inserted. Fix the rows below and re-import.
       </p>
-      <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+      <table className="jim-import-error-table">
         <thead>
           <tr>
-            <th style={{ textAlign: 'left' }}>Row</th>
-            <th style={{ textAlign: 'left' }}>Field</th>
-            <th style={{ textAlign: 'left' }}>Reason</th>
+            <th>Row</th>
+            <th>Field</th>
+            <th>Reason</th>
           </tr>
         </thead>
         <tbody>
@@ -239,24 +203,13 @@ interface TransferGatePanelProps {
 
 function TransferGatePanel({ errors }: TransferGatePanelProps) {
   return (
-    <section
-      role="alert"
-      style={{
-        marginTop: 16,
-        padding: 12,
-        border: '1px solid var(--color-orange, #d39c3a)',
-        borderRadius: 4,
-        background: 'rgba(211, 156, 58, 0.08)',
-      }}
-    >
-      <h3 style={{ marginTop: 0, color: 'var(--color-orange, #d39c3a)' }}>
-        Import rejected — transfer gate
-      </h3>
-      <p style={{ fontSize: 13, opacity: 0.85 }}>
+    <section role="alert" className="jim-import-section jim-import-transfer-gate">
+      <h3>Import rejected — transfer gate</h3>
+      <p className="jim-import-helper-paragraph">
         Each <code>transfer_id</code> must form a valid pair (matching amount, opposite signs, same
         currency, dates within tolerance).
       </p>
-      <ul style={{ fontSize: 12 }}>
+      <ul className="jim-import-error-list">
         {errors.map((e, i) => (
           <li key={i}>
             <code>{e.transfer_id}</code> — {e.reason}
@@ -285,42 +238,14 @@ function NoticeStack({ stage }: NoticeStackProps) {
   if (notices.length === 0) return null;
 
   return (
-    <div
-      aria-live="polite"
-      style={{
-        position: 'absolute',
-        top: 8,
-        right: 8,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-        maxWidth: 320,
-      }}
-    >
+    <div aria-live="polite" className="jim-import-notice-stack">
       {notices.map((n, i) => (
-        <div
-          key={i}
-          style={{
-            padding: '6px 10px',
-            borderRadius: 4,
-            fontSize: 12,
-            background: 'var(--background-secondary, #2a2a2a)',
-            border: `1px solid ${noticeColor(n.tone)}`,
-            color: noticeColor(n.tone),
-          }}
-        >
+        <div key={i} className={`jim-import-notice jim-import-notice--${n.tone}`}>
           {n.text}
         </div>
       ))}
     </div>
   );
-}
-
-function noticeColor(tone: 'info' | 'success' | 'warn' | 'error'): string {
-  if (tone === 'success') return 'var(--color-green, #3aa17e)';
-  if (tone === 'warn') return 'var(--color-orange, #d39c3a)';
-  if (tone === 'error') return 'var(--color-red, #c43d3d)';
-  return 'var(--interactive-accent, #7f6df2)';
 }
 
 interface StatusBarProps {
@@ -339,20 +264,8 @@ function StatusBar({ stage }: StatusBarProps) {
             ? 'Last import: rejected (transfer gate)'
             : 'Idle';
   return (
-    <footer
-      style={{
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        padding: '4px 10px',
-        fontSize: 11,
-        background: 'var(--background-secondary, #1e1e1e)',
-        borderTop: '1px solid var(--background-modifier-border, #333)',
-        opacity: 0.85,
-      }}
-    >
-      <span style={{ opacity: 0.7 }}>jim · </span>
+    <footer className="jim-import-status-bar">
+      <span className="jim-import-status-bar-prefix">jim · </span>
       {text}
     </footer>
   );
@@ -374,27 +287,26 @@ export default meta;
 
 type Story = StoryObj<typeof ImportWorkflowDemo>;
 
-export const Idle: Story = {
-  name: 'workflow:idle',
-  args: { initialStage: 'idle' },
-};
-
-export const Parsing: Story = {
-  name: 'workflow:parsing',
-  args: { initialStage: 'parsing' },
-};
-
-export const Success: Story = {
-  name: 'workflow:success',
-  args: { initialStage: 'success' },
-};
-
+export const Idle: Story = { name: 'workflow:idle', args: { initialStage: 'idle' } };
+export const Parsing: Story = { name: 'workflow:parsing', args: { initialStage: 'parsing' } };
+export const Success: Story = { name: 'workflow:success', args: { initialStage: 'success' } };
 export const ValidationError: Story = {
   name: 'workflow:validation-error',
   args: { initialStage: 'validation-error' },
 };
-
 export const TransferGateError: Story = {
   name: 'workflow:transfer-gate-error',
   args: { initialStage: 'transfer-gate-error' },
+};
+
+export const NarrowViewport: Story = {
+  name: 'workflow:narrow-viewport',
+  globals: { jimViewport: 'narrow' },
+  args: { initialStage: 'success' },
+};
+
+export const LightTheme: Story = {
+  name: 'workflow:light-theme',
+  globals: { jimTheme: 'light' },
+  args: { initialStage: 'success' },
 };

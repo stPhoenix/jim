@@ -8,12 +8,13 @@ export interface TransferPairPromptProps {
 export function TransferPairPrompt({ transferId, onChoose }: TransferPairPromptProps) {
   return (
     <section className="jim-pair-prompt">
-      <h2>Edit transfer pair</h2>
-      <p>
-        This row is one half of paired transfer <code>{transferId}</code>. How would you like to
-        edit it?
-      </p>
-      <div className="jim-pair-actions">
+      <header>
+        <h2 className="jim-form-title">Edit transfer pair</h2>
+        <p className="jim-form-helper">
+          This row is one half of paired transfer <code>{transferId}</code>. Pick how to edit.
+        </p>
+      </header>
+      <div className="jim-form-actions jim-pair-actions">
         <button
           type="button"
           className="jim-primary"

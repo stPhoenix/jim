@@ -11,7 +11,9 @@ export function FinanceViewShell() {
 function FinanceViewLoading() {
   return (
     <div className="jim-finance-loading" role="status" aria-busy="true">
-      Loading…
+      <span className="jim-skeleton jim-skeleton--w-180 jim-skeleton--h-14" />
+      <span className="jim-skeleton jim-skeleton--w-240 jim-skeleton--h-14" />
+      <span className="jim-skeleton jim-skeleton--w-120 jim-skeleton--h-14" />
     </div>
   );
 }

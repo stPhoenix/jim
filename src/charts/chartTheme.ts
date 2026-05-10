@@ -1,31 +1,39 @@
 export interface ChartTheme {
   readonly textNormal: string;
   readonly textMuted: string;
+  readonly gridLine: string;
   readonly background: string;
+  readonly tooltipBg: string;
+  readonly tooltipBorder: string;
   readonly accent: string;
   readonly success: string;
   readonly danger: string;
+  readonly warning: string;
   readonly palette: readonly string[];
 }
 
 const DEFAULT_PALETTE = [
-  'var(--color-accent, #7f6df2)',
-  'var(--color-green, #43a35e)',
-  'var(--color-orange, #e6a23c)',
-  'var(--color-red, #e35d6a)',
-  'var(--color-cyan, #4a90e2)',
-  'var(--color-purple, #b072ff)',
-  'var(--color-yellow, #d8b53e)',
-  'var(--color-pink, #d76aaf)',
+  'var(--interactive-accent)',
+  'var(--jim-color-success)',
+  'var(--jim-color-warning)',
+  'var(--jim-color-danger)',
+  'var(--jim-color-info)',
+  'var(--jim-color-orphan)',
+  'var(--text-accent)',
+  'var(--text-faint)',
 ] as const;
 
 export const chartTheme: ChartTheme = {
   textNormal: 'var(--text-normal)',
   textMuted: 'var(--text-muted)',
+  gridLine: 'var(--background-modifier-border)',
   background: 'var(--background-secondary)',
+  tooltipBg: 'var(--background-secondary)',
+  tooltipBorder: 'var(--background-modifier-border)',
   accent: 'var(--interactive-accent)',
-  success: 'var(--color-green, #43a35e)',
-  danger: 'var(--color-red, #e35d6a)',
+  success: 'var(--jim-color-success)',
+  danger: 'var(--jim-color-danger)',
+  warning: 'var(--jim-color-warning)',
   palette: DEFAULT_PALETTE,
 };
 

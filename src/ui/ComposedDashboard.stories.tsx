@@ -317,7 +317,7 @@ function row(
 }
 
 interface ComposedArgs {
-  readonly mode: 'populated' | 'empty' | 'loading' | 'mixed-currency';
+  readonly mode: 'populated' | 'empty' | 'loading' | 'mixed-currency' | 'retention-zero';
   readonly mainCurrency: string;
 }
 
@@ -335,6 +335,8 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         availableCurrencies={CURRENCIES}
         mainCurrency={mainCurrency}
         visibleTxnCount={0}
+        loading
+        hasAnyData
         onImportCsv={fn()}
         slots={{
           balanceWidget: (
@@ -361,6 +363,21 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         availableCurrencies={[]}
         mainCurrency={mainCurrency}
         visibleTxnCount={0}
+        hasAnyData={false}
+        onImportCsv={fn()}
+      />
+    );
+  }
+
+  if (mode === 'retention-zero') {
+    return (
+      <DashboardShell
+        availableAccounts={ACCOUNTS}
+        availableCategories={CATEGORIES}
+        availableCurrencies={CURRENCIES}
+        mainCurrency={mainCurrency}
+        visibleTxnCount={0}
+        hasAnyData
         onImportCsv={fn()}
       />
     );
@@ -430,7 +447,7 @@ const meta: Meta<typeof ComposedDashboard> = {
   argTypes: {
     mode: {
       control: 'radio',
-      options: ['populated', 'empty', 'loading', 'mixed-currency'],
+      options: ['populated', 'empty', 'loading', 'mixed-currency', 'retention-zero'],
     },
   },
   decorators: [
@@ -462,4 +479,9 @@ export const Loading: Story = {
 export const MixedCurrency: Story = {
   name: 'dashboard:mixed-currency (FX pending)',
   args: { mode: 'mixed-currency' },
+};
+
+export const RetentionZero: Story = {
+  name: 'dashboard:retention-zero',
+  args: { mode: 'retention-zero' },
 };

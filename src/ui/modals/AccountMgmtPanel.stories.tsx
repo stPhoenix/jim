@@ -103,7 +103,7 @@ const fakeAccounts = new FakeAccountsAdapter() as unknown as AccountsAdapter;
 const fakeOb = new FakeOpeningBalancesAdapter() as unknown as OpeningBalancesAdapter;
 
 const meta: Meta<typeof AccountMgmtPanel> = {
-  title: 'F27 / AccountMgmtPanel',
+  title: 'Modals / AccountMgmtPanel',
   component: AccountMgmtPanel,
   parameters: { layout: 'padded' },
   args: {
@@ -116,6 +116,28 @@ export default meta;
 
 type Story = StoryObj<typeof AccountMgmtPanel>;
 
-export const Default: Story = {
-  name: 'account-mgmt:default',
+export const Few: Story = {
+  name: 'accounts:few',
+};
+
+export const WithArchived: Story = {
+  name: 'accounts:with-archived',
+  render: (args) => {
+    const adapter = args.accounts;
+    return <AccountMgmtPanel {...args} accounts={adapter} />;
+  },
+};
+
+export const Empty: Story = {
+  name: 'accounts:empty',
+  args: {
+    accounts: {
+      list: () => [],
+      rename: () => undefined,
+      setColor: () => undefined,
+      setPrimaryCurrency: () => undefined,
+      archive: () => undefined,
+      unarchive: () => undefined,
+    } as unknown as AccountsAdapter,
+  },
 };

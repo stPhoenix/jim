@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useFinanceFilterStore } from '@/state/financeFilterStore';
 import type { DateRangePreset } from '@/state/dateRange';
 
@@ -17,20 +18,37 @@ export interface FilterBarProps {
   readonly availableCurrencies: readonly string[];
   readonly mainCurrency: string;
   readonly onImportCsv?: () => void;
+  readonly disabled?: boolean;
 }
 
 export function FilterBar(props: FilterBarProps) {
-  const dateRange = useFinanceFilterStore((s) => s.dateRange);
-  const categories = useFinanceFilterStore((s) => s.categories);
-  const accounts = useFinanceFilterStore((s) => s.accounts);
-  const currencies = useFinanceFilterStore((s) => s.currencies);
-  const includeDeleted = useFinanceFilterStore((s) => s.includeDeleted);
-  const setDateRange = useFinanceFilterStore((s) => s.setDateRange);
-  const toggleCategory = useFinanceFilterStore((s) => s.toggleCategory);
-  const setAccounts = useFinanceFilterStore((s) => s.setAccounts);
-  const setCurrencies = useFinanceFilterStore((s) => s.setCurrencies);
-  const setIncludeDeleted = useFinanceFilterStore((s) => s.setIncludeDeleted);
-  const clearFilters = useFinanceFilterStore((s) => s.clearFilters);
+  const {
+    dateRange,
+    categories,
+    accounts,
+    currencies,
+    includeDeleted,
+    setDateRange,
+    toggleCategory,
+    setAccounts,
+    setCurrencies,
+    setIncludeDeleted,
+    clearFilters,
+  } = useFinanceFilterStore(
+    useShallow((s) => ({
+      dateRange: s.dateRange,
+      categories: s.categories,
+      accounts: s.accounts,
+      currencies: s.currencies,
+      includeDeleted: s.includeDeleted,
+      setDateRange: s.setDateRange,
+      toggleCategory: s.toggleCategory,
+      setAccounts: s.setAccounts,
+      setCurrencies: s.setCurrencies,
+      setIncludeDeleted: s.setIncludeDeleted,
+      clearFilters: s.clearFilters,
+    })),
+  );
 
   const accountById = useMemo(() => {
     const m = new Map<string, string>();
@@ -38,14 +56,25 @@ export function FilterBar(props: FilterBarProps) {
     return m;
   }, [props.availableAccounts]);
 
+  const hasActiveFilters =
+    accounts.length > 0 ||
+    categories.length > 0 ||
+    currencies.length > 0 ||
+    includeDeleted ||
+    dateRange.preset !== 'this-month';
+
+  const disabled = props.disabled === true;
+  const clearVariant = hasActiveFilters ? 'jim-secondary' : 'jim-tertiary';
+
   return (
-    <header className="jim-filter-bar">
+    <header className="jim-filter-bar" aria-label="Filters">
       <div className="jim-filter-row">
         <label className="jim-filter-field">
           <span>Date</span>
           <select
             value={dateRange.preset}
             onChange={(e) => setDateRange({ preset: e.target.value as DateRangePreset })}
+            disabled={disabled}
           >
             {PRESETS.map((p) => (
               <option key={p.value} value={p.value}>
@@ -65,6 +94,7 @@ export function FilterBar(props: FilterBarProps) {
                 onChange={(e) =>
                   setDateRange({ preset: 'custom', from: e.target.value, to: dateRange.to })
                 }
+                disabled={disabled}
               />
             </label>
             <label className="jim-filter-field">
@@ -75,6 +105,7 @@ export function FilterBar(props: FilterBarProps) {
                 onChange={(e) =>
                   setDateRange({ preset: 'custom', from: dateRange.from, to: e.target.value })
                 }
+                disabled={disabled}
               />
             </label>
           </>
@@ -86,6 +117,7 @@ export function FilterBar(props: FilterBarProps) {
             multiple
             value={accounts as string[]}
             onChange={(e) => setAccounts(Array.from(e.target.selectedOptions).map((o) => o.value))}
+            disabled={disabled}
           >
             {props.availableAccounts.map((a) => (
               <option key={a.id} value={a.id}>
@@ -103,6 +135,7 @@ export function FilterBar(props: FilterBarProps) {
             onChange={(e) =>
               setCurrencies(Array.from(e.target.selectedOptions).map((o) => o.value))
             }
+            disabled={disabled}
           >
             {props.availableCurrencies.map((c) => (
               <option key={c} value={c}>
@@ -112,48 +145,81 @@ export function FilterBar(props: FilterBarProps) {
           </select>
         </label>
 
-        <label className="jim-filter-field">
+        <label className="jim-filter-field jim-filter-field--inline">
           <input
             type="checkbox"
             checked={includeDeleted}
             onChange={(e) => setIncludeDeleted(e.target.checked)}
+            disabled={disabled}
           />
           <span>Show deleted</span>
         </label>
 
-        <button type="button" className="jim-clear-filters" onClick={() => clearFilters()}>
-          Clear
-        </button>
-
-        {props.onImportCsv && (
-          <button type="button" className="jim-import-csv" onClick={props.onImportCsv}>
-            Import CSV
+        <div className="jim-filter-actions">
+          <button
+            type="button"
+            className={`jim-clear-filters ${clearVariant}`}
+            onClick={() => clearFilters()}
+            disabled={disabled || !hasActiveFilters}
+            aria-label="Clear filters"
+          >
+            Clear
           </button>
-        )}
 
-        <span className="jim-main-currency">Main: {props.mainCurrency}</span>
+          {props.onImportCsv && (
+            <button
+              type="button"
+              className="jim-import-csv jim-primary"
+              onClick={props.onImportCsv}
+              disabled={disabled}
+            >
+              Import CSV
+            </button>
+          )}
+        </div>
+
+        <span
+          className="jim-main-currency jim-badge"
+          aria-label={`Main currency: ${props.mainCurrency}`}
+        >
+          Main: {props.mainCurrency}
+        </span>
       </div>
 
-      {(categories.length > 0 || props.availableCategories.length > 0) && (
-        <div className="jim-filter-chips">
-          {props.availableCategories.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={`jim-chip ${categories.includes(c) ? 'jim-chip-active' : ''}`}
-              onClick={() => toggleCategory(c)}
-            >
-              {c}
-              {categories.includes(c) && <span className="jim-chip-x"> ✕</span>}
-            </button>
-          ))}
+      {props.availableCategories.length > 0 && (
+        <div className="jim-filter-chips" role="group" aria-label="Categories">
+          {props.availableCategories.map((c) => {
+            const active = categories.includes(c);
+            return (
+              <button
+                key={c}
+                type="button"
+                className={`jim-chip ${active ? 'jim-chip-active' : ''}`}
+                onClick={() => toggleCategory(c)}
+                disabled={disabled}
+                aria-pressed={active}
+              >
+                {c}
+                {active && (
+                  <span className="jim-chip-x" aria-hidden>
+                    {' '}
+                    ✕
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 
       {accounts.length > 0 && (
-        <div className="jim-filter-chips">
+        <div className="jim-filter-chips" role="group" aria-label="Active account filters">
           {accounts.map((id) => (
-            <span key={id} className="jim-chip jim-chip-active">
+            <span
+              key={id}
+              className="jim-chip jim-chip-active"
+              aria-label={`Account: ${accountById.get(id) ?? id}`}
+            >
               {accountById.get(id) ?? id}
             </span>
           ))}

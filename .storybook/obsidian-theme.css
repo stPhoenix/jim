@@ -1,5 +1,6 @@
 /* Stub Obsidian theme variables for Storybook only — never shipped. */
-:root {
+:root,
+[data-jim-theme='dark'] {
   --background-primary: #202020;
   --background-primary-alt: #181818;
   --background-secondary: #2a2a2a;
@@ -13,7 +14,29 @@
   --text-error: #e35d6a;
   --interactive-accent: #7f6df2;
   --interactive-accent-hover: #8a78ff;
+  --color-green: #4ad07a;
+  --color-orange: #f5b942;
+  --color-red: #e35d6a;
   --font-interface: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+[data-jim-theme='light'] {
+  --background-primary: #fafafa;
+  --background-primary-alt: #f0f0f0;
+  --background-secondary: #f1f1f1;
+  --background-secondary-alt: #e8e8e8;
+  --background-modifier-border: #d4d4d4;
+  --background-modifier-hover: #e6e6e6;
+  --text-normal: #222222;
+  --text-muted: #6c6c6c;
+  --text-faint: #9a9a9a;
+  --text-accent: #5749d7;
+  --text-error: #c43d3d;
+  --interactive-accent: #7f6df2;
+  --interactive-accent-hover: #6f5cf0;
+  --color-green: #2e8b57;
+  --color-orange: #c7892e;
+  --color-red: #c43d3d;
 }
 
 body {
@@ -21,4 +44,8 @@ body {
   color: var(--text-normal);
   font-family: var(--font-interface);
   margin: 0;
+}
+
+body[data-jim-theme='light'] {
+  background: var(--background-primary);
 }

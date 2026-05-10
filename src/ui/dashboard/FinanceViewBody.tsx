@@ -367,6 +367,8 @@ export function FinanceViewBody({
     />
   );
 
+  const hasAnyData = (snapshot?.accounts.length ?? 0) > 0 || (snapshot?.txns.length ?? 0) > 0;
+
   return (
     <DashboardShell
       availableAccounts={meta.accounts}
@@ -374,6 +376,8 @@ export function FinanceViewBody({
       availableCurrencies={meta.currencies}
       mainCurrency={mainCurrency}
       visibleTxnCount={snapshot?.txns.length ?? 0}
+      loading={snapshot === null}
+      hasAnyData={hasAnyData}
       onImportCsv={handleImport}
       slots={{
         balanceWidget: balanceSlot,
