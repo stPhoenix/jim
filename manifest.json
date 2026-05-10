@@ -1,0 +1,9 @@
+{
+  "id": "jim",
+  "name": "Jim",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Personal finance tracking — local-first, CSV import, FX-aware dashboards.",
+  "author": "Jim",
+  "isDesktopOnly": true
+}

@@ -1,0 +1,438 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import type { App } from 'obsidian';
+import type { FinanceDb } from '@/db/financeDb';
+import type { Logger } from '@/logging/logger';
+import { AccountsAdapter } from '@/accounts/accountsAdapter';
+import { OpeningBalancesAdapter } from '@/openingBalances/openingBalancesAdapter';
+import { TransactionsAdapter } from '@/transactions/transactionsAdapter';
+import { useFinanceFilterStore } from '@/state/financeFilterStore';
+import { resolveDateRange } from '@/state/dateRange';
+import type { Transaction } from '@/transactions/types';
+import type { Account } from '@/accounts/types';
+import type { OpeningBalance } from '@/openingBalances/types';
+import type { FxProvider } from '@/fx/types';
+import { FxCache } from '@/fx/fxCache';
+import { FxConverter } from '@/fx/convert';
+import {
+  computeAggregateBalance,
+  computeBalance,
+  type BalanceResult,
+} from '@/balance/computeBalance';
+import { priorPeriodOf, pctChange } from '@/balance/balanceDelta';
+import { classifyTransfers, transferStatusByTxnId } from '@/transfers/classifyTransfers';
+import {
+  expenseByCategory,
+  expenseVsIncome,
+  incomeByCategory,
+  type PieDataInput,
+  type PieSlice,
+} from '@/charts/pieData';
+import { shapeCashflow, type CashflowBucket, type CashflowInput } from '@/charts/cashflowData';
+import { DashboardShell } from '@/ui/dashboard/DashboardShell';
+import { BalanceWidget } from '@/ui/widgets/BalanceWidget';
+import { Pies } from '@/ui/widgets/Pies';
+import { CashflowWidget } from '@/ui/widgets/CashflowWidget';
+import { TxnTable, type TxnTableRow } from '@/ui/widgets/TxnTable';
+import { retrySingleRate } from '@/fx/backfill';
+import { TxnEditModal } from '@/ui/modals/TxnEditModal';
+import type { TxnFormValues } from '@/ui/modals/txnFormSchema';
+import { TransferPairOps } from '@/transfers/transferPairOps';
+import { shapeTransferRows, type TransferRow } from '@/transfers/transferRows';
+import { TransfersSection } from '@/ui/widgets/TransfersSection';
+import { TransferPairPromptModal } from '@/ui/modals/TransferPairPromptModal';
+import { TransferPairEditModal } from '@/ui/modals/TransferPairEditModal';
+
+export interface FinanceViewBodyProps {
+  readonly db: FinanceDb;
+  readonly mainCurrency: string;
+  readonly fxProvider: FxProvider;
+  readonly logger: Logger;
+  readonly app: App;
+  readonly onImportCsv?: () => void;
+}
+
+interface DashboardSnapshot {
+  readonly accounts: readonly Account[];
+  readonly openingBalances: readonly OpeningBalance[];
+  readonly txns: readonly Transaction[];
+  readonly aggregate: BalanceResult;
+  readonly perAccount: Map<string, BalanceResult>;
+  readonly delta: { absolute: number; percent: number | null } | null;
+  readonly pieExpenseVsIncome: PieSlice[];
+  readonly pieExpenseByCategory: PieSlice[];
+  readonly pieIncomeByCategory: PieSlice[];
+  readonly pieRatePending: boolean;
+  readonly cashflowBuckets: CashflowBucket[];
+  readonly cashflowRatePending: boolean;
+  readonly tableRows: TxnTableRow[];
+  readonly transferStatusMap: ReadonlyMap<string, 'paired' | 'orphan' | 'invalid'>;
+  readonly ratePendingIds: ReadonlySet<string>;
+  readonly transferRows: TransferRow[];
+  readonly transferHalvesById: ReadonlyMap<string, readonly Transaction[]>;
+}
+
+export function FinanceViewBody({
+  db,
+  mainCurrency,
+  fxProvider,
+  logger,
+  app,
+  onImportCsv,
+}: FinanceViewBodyProps) {
+  const filters = useFinanceFilterStore(
+    useShallow((s) => ({
+      dateRange: s.dateRange,
+      accounts: s.accounts,
+      categories: s.categories,
+      currencies: s.currencies,
+      includeDeleted: s.includeDeleted,
+    })),
+  );
+
+  const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
+  const [tick, setTick] = useState(0);
+
+  const adapters = useMemo(
+    () => ({
+      accounts: new AccountsAdapter({ db }),
+      txns: new TransactionsAdapter({ db }),
+      ob: new OpeningBalancesAdapter({ db }),
+      cache: new FxCache({ db }),
+    }),
+    [db],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const today = new Date();
+      const range = resolveDateRange(filters.dateRange, today);
+      const accountList = adapters.accounts.list({ includeArchived: true });
+      const txnList = adapters.txns.list({
+        ...(range.from ? { dateFrom: range.from } : {}),
+        ...(range.to ? { dateTo: range.to } : {}),
+        ...(filters.accounts.length > 0 ? { accountIds: filters.accounts } : {}),
+        ...(filters.categories.length > 0 ? { categories: filters.categories } : {}),
+        ...(filters.currencies.length > 0 ? { currencies: filters.currencies } : {}),
+        includeDeleted: filters.includeDeleted,
+      });
+      const openingBalances = accountList.flatMap((a) => adapters.ob.list(a.id));
+
+      const converter = new FxConverter({ cache: adapters.cache, provider: fxProvider, logger });
+      const convert = async (amount: number, currency: string, date: string) => {
+        const r = await converter.convert(amount, currency, mainCurrency, date);
+        return r.kind === 'ok' ? r.amount : null;
+      };
+      const nonArchivedIds = new Set(
+        accountList.filter((a) => a.archived_at === null).map((a) => a.id),
+      );
+
+      const allTxns = adapters.txns.list({ includeDeleted: false });
+      const aggregate = await computeAggregateBalance({
+        asOf: range.to ?? today.toISOString().slice(0, 10),
+        mainCurrency,
+        openingBalances,
+        txns: allTxns,
+        nonArchivedAccountIds: nonArchivedIds,
+        convert,
+      });
+
+      const perAccount = new Map<string, BalanceResult>();
+      for (const acct of accountList) {
+        if (acct.archived_at !== null) continue;
+        perAccount.set(
+          acct.id,
+          await computeBalance({
+            accountId: acct.id,
+            asOf: range.to ?? today.toISOString().slice(0, 10),
+            mainCurrency,
+            openingBalances,
+            txns: allTxns,
+            convert,
+          }),
+        );
+      }
+
+      const prior = priorPeriodOf({ from: range.from, to: range.to });
+      let delta: DashboardSnapshot['delta'] = null;
+      if (range.from && range.to && prior.from && prior.to) {
+        const priorBalance = await computeAggregateBalance({
+          asOf: prior.to,
+          mainCurrency,
+          openingBalances,
+          txns: allTxns,
+          nonArchivedAccountIds: nonArchivedIds,
+          convert,
+        });
+        delta = {
+          absolute: aggregate.balance - priorBalance.balance,
+          percent: pctChange(priorBalance.balance, aggregate.balance),
+        };
+      }
+
+      const transferClassified = await classifyTransfers(txnList, convert);
+      const transferStatus = transferStatusByTxnId(transferClassified);
+      const txnRateCache = new Map<string, number | null>();
+      for (const t of txnList) {
+        txnRateCache.set(t.id, await convert(t.original_amount, t.original_currency, t.date));
+      }
+      const pieInput: PieDataInput = {
+        txns: txnList,
+        transferStatus,
+        accountFilterActive: filters.accounts.length > 0,
+        convertSync: (t) => txnRateCache.get(t.id) ?? null,
+      };
+      const expVsInc = expenseVsIncome(pieInput);
+      const expByCat = expenseByCategory(pieInput);
+      const incByCat = incomeByCategory(pieInput);
+      const cashflowInput: CashflowInput = {
+        txns: txnList,
+        transferStatus,
+        accountFilterActive: filters.accounts.length > 0,
+        convertSync: (t) => txnRateCache.get(t.id) ?? null,
+      };
+      const cashflow = shapeCashflow(cashflowInput);
+
+      const accountName = new Map(accountList.map((a) => [a.id, a.name]));
+      const ratePendingIds = new Set<string>();
+      const tableRows: TxnTableRow[] = txnList.map((t) => {
+        const main = txnRateCache.get(t.id) ?? null;
+        if (main === null) ratePendingIds.add(t.id);
+        return {
+          ...t,
+          account_name: accountName.get(t.account_id) ?? t.account_id,
+          amount_in_main: main,
+        };
+      });
+
+      const transferRows = shapeTransferRows(transferClassified, accountName, txnRateCache);
+      const transferHalvesById = new Map<string, readonly Transaction[]>();
+      for (const [tid, status] of transferClassified) {
+        transferHalvesById.set(tid, status.halves);
+      }
+
+      if (cancelled) return;
+      setSnapshot({
+        accounts: accountList,
+        openingBalances,
+        txns: txnList,
+        aggregate,
+        perAccount,
+        delta,
+        pieExpenseVsIncome: expVsInc.slices,
+        pieExpenseByCategory: expByCat.slices,
+        pieIncomeByCategory: incByCat.slices,
+        pieRatePending: expVsInc.ratePending || expByCat.ratePending || incByCat.ratePending,
+        cashflowBuckets: cashflow.buckets,
+        cashflowRatePending: cashflow.ratePending,
+        tableRows,
+        transferStatusMap: transferStatus,
+        ratePendingIds,
+        transferRows,
+        transferHalvesById,
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [adapters, filters, mainCurrency, fxProvider, logger, tick]);
+
+  const refresh = () => setTick((n) => n + 1);
+  const handleImport = onImportCsv
+    ? () => {
+        onImportCsv();
+        window.setTimeout(refresh, 500);
+      }
+    : undefined;
+
+  const accountListNonArchived = (snap: DashboardSnapshot) =>
+    snap.accounts.filter((a) => a.archived_at === null).map((a) => ({ id: a.id, name: a.name }));
+
+  const openSingleEdit = (row: TxnTableRow) => {
+    if (!snapshot) return;
+    const initial: TxnFormValues = {
+      date: row.date,
+      original_amount: row.original_amount,
+      original_currency: row.original_currency,
+      category: row.category,
+      description: row.description,
+      account_id: row.account_id,
+      transaction_id: row.transaction_id ?? '',
+      transfer_id: row.transfer_id ?? '',
+    };
+    const modal = new TxnEditModal(app, {
+      mode: 'edit',
+      initial,
+      accounts: accountListNonArchived(snapshot),
+      onSubmit: async (values) => {
+        adapters.txns.update(row.id, {
+          date: values.date,
+          description: values.description,
+          category: values.category,
+          account_id: values.account_id,
+          transaction_id: values.transaction_id || null,
+          transfer_id: values.transfer_id || null,
+        });
+        refresh();
+      },
+      onSoftDelete: async () => {
+        if (snapshot.transferStatusMap.get(row.id) === 'paired' && row.transfer_id) {
+          if (!window.confirm('This transaction is paired. Soft-delete both halves?')) return;
+          new TransferPairOps({ db, transactions: adapters.txns }).softDeletePair(row.transfer_id);
+        } else {
+          adapters.txns.softDelete(row.id);
+        }
+        refresh();
+      },
+    });
+    modal.open();
+  };
+
+  const openPairFlow = (transferId: string, originatingTxnId: string | null) => {
+    if (!snapshot) return;
+    const halves = snapshot.transferHalvesById.get(transferId);
+    if (!halves || halves.length !== 2) return;
+    const accountNameById = new Map(snapshot.accounts.map((a) => [a.id, a.name]));
+    new TransferPairPromptModal(app, {
+      transferId,
+      onChoose: async (choice) => {
+        if (choice === 'cancel') return;
+        if (choice === 'unlink-and-edit') {
+          new TransferPairOps({ db, transactions: adapters.txns }).unlinkPair(transferId);
+          refresh();
+          if (originatingTxnId) {
+            const updatedRow = snapshot.tableRows.find((r) => r.id === originatingTxnId);
+            if (updatedRow) openSingleEdit({ ...updatedRow, transfer_id: null });
+          }
+          return;
+        }
+        // edit-pair
+        new TransferPairEditModal(app, {
+          halves: halves as readonly [Transaction, Transaction],
+          accountNameById,
+          onSave: async (values) => {
+            db.transaction(() => {
+              for (const half of halves) {
+                const sign = half.original_amount < 0 ? -1 : 1;
+                adapters.txns.update(half.id, {
+                  date: values.date,
+                  description: values.description,
+                  category: values.category,
+                });
+                db.run('UPDATE transactions SET original_amount = ?, updated_at = ? WHERE id = ?', [
+                  sign * Math.abs(values.amount),
+                  new Date().toISOString(),
+                  half.id,
+                ]);
+              }
+            });
+            refresh();
+          },
+        }).open();
+      },
+    }).open();
+  };
+
+  const meta = useMemo(() => {
+    if (!snapshot) {
+      return { accounts: [], categories: [], currencies: [] };
+    }
+    const accounts = snapshot.accounts
+      .filter((a) => a.archived_at === null)
+      .map((a) => ({ id: a.id, name: a.name }));
+    const categories = Array.from(new Set(snapshot.txns.map((t) => t.category))).sort();
+    const currencies = Array.from(new Set(snapshot.txns.map((t) => t.original_currency))).sort();
+    return { accounts, categories, currencies };
+  }, [snapshot]);
+
+  const balanceSlot = snapshot ? (
+    <BalanceWidget
+      mainCurrency={mainCurrency}
+      accounts={meta.accounts}
+      aggregateBalance={snapshot.aggregate.balance}
+      aggregateRatePending={snapshot.aggregate.ratePending}
+      perAccountBalance={snapshot.perAccount}
+      delta={snapshot.delta}
+    />
+  ) : (
+    <BalanceWidget
+      mainCurrency={mainCurrency}
+      accounts={[]}
+      aggregateBalance={0}
+      aggregateRatePending={false}
+      perAccountBalance={new Map()}
+      delta={null}
+      loading
+    />
+  );
+
+  return (
+    <DashboardShell
+      availableAccounts={meta.accounts}
+      availableCategories={meta.categories}
+      availableCurrencies={meta.currencies}
+      mainCurrency={mainCurrency}
+      visibleTxnCount={snapshot?.txns.length ?? 0}
+      onImportCsv={handleImport}
+      slots={{
+        balanceWidget: balanceSlot,
+        cashflowWidget: snapshot ? (
+          <CashflowWidget
+            mainCurrency={mainCurrency}
+            buckets={snapshot.cashflowBuckets}
+            ratePending={snapshot.cashflowRatePending}
+          />
+        ) : undefined,
+        pies: snapshot ? (
+          <Pies
+            mainCurrency={mainCurrency}
+            expenseVsIncome={snapshot.pieExpenseVsIncome}
+            expenseByCategory={snapshot.pieExpenseByCategory}
+            incomeByCategory={snapshot.pieIncomeByCategory}
+            ratePending={snapshot.pieRatePending}
+          />
+        ) : undefined,
+        table: snapshot ? (
+          <TxnTable
+            rows={snapshot.tableRows}
+            mainCurrency={mainCurrency}
+            transferStatus={snapshot.transferStatusMap}
+            ratePending={snapshot.ratePendingIds}
+            onRowClick={(row) => {
+              const isPaired =
+                snapshot.transferStatusMap.get(row.id) === 'paired' && row.transfer_id !== null;
+              if (isPaired && row.transfer_id) {
+                openPairFlow(row.transfer_id, row.id);
+                return;
+              }
+              openSingleEdit(row);
+            }}
+            onRestore={(row) => {
+              adapters.txns.restore(row.id);
+              refresh();
+            }}
+            onRetryFx={async (row) => {
+              await retrySingleRate({
+                provider: fxProvider,
+                cache: adapters.cache,
+                base: row.original_currency,
+                quote: mainCurrency,
+                date: row.date,
+                logger,
+              });
+              refresh();
+            }}
+          />
+        ) : undefined,
+        transfersSection: snapshot ? (
+          <TransfersSection
+            rows={snapshot.transferRows}
+            mainCurrency={mainCurrency}
+            onRowClick={(row) => openPairFlow(row.transfer_id, null)}
+          />
+        ) : undefined,
+      }}
+    />
+  );
+}

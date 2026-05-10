@@ -1,0 +1,62 @@
+import { type App, PluginSettingTab, type Plugin } from 'obsidian';
+import { createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { PLUGIN_ROOT_CLASS } from '@/types';
+import { SettingsTabShell } from '@/ui/SettingsTabShell';
+import type { DownloadOutcome } from '@/adapters/sampleCsvDownloader';
+
+export interface JimSettingTabHandlers {
+  onDownloadSample: () => Promise<DownloadOutcome>;
+  onImportCsv: () => Promise<unknown>;
+  onRetentionSweep: () => Promise<unknown>;
+  onManageAccounts: () => void;
+  onOpenFxInspector?: () => void;
+  onRefetchFx?: () => Promise<unknown>;
+  onChangeMainCurrency?: (currency: string) => void;
+  onChangeRetentionDays?: (days: number) => void;
+  getMainCurrency: () => string;
+  getRetentionDays: () => number;
+  getFxProviderName: () => string;
+  getDbPath: () => string;
+}
+
+export class JimSettingTab extends PluginSettingTab {
+  private root: Root | null = null;
+
+  constructor(
+    app: App,
+    plugin: Plugin,
+    private readonly handlers: JimSettingTabHandlers,
+  ) {
+    super(app, plugin);
+  }
+
+  display(): void {
+    this.containerEl.empty();
+    this.containerEl.addClass(PLUGIN_ROOT_CLASS);
+    this.containerEl.addClass('jim-settings-root');
+    this.root = createRoot(this.containerEl);
+    this.root.render(
+      createElement(SettingsTabShell, {
+        onDownloadSample: this.handlers.onDownloadSample,
+        onImportCsv: this.handlers.onImportCsv,
+        onRetentionSweep: this.handlers.onRetentionSweep,
+        onManageAccounts: this.handlers.onManageAccounts,
+        onOpenFxInspector: this.handlers.onOpenFxInspector,
+        onRefetchFx: this.handlers.onRefetchFx,
+        mainCurrency: this.handlers.getMainCurrency(),
+        retentionDays: this.handlers.getRetentionDays(),
+        fxProviderName: this.handlers.getFxProviderName(),
+        dbPath: this.handlers.getDbPath(),
+        onChangeMainCurrency: this.handlers.onChangeMainCurrency,
+        onChangeRetentionDays: this.handlers.onChangeRetentionDays,
+      }),
+    );
+  }
+
+  hide(): void {
+    this.root?.unmount();
+    this.root = null;
+    super.hide();
+  }
+}

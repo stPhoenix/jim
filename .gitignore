@@ -1,0 +1,9 @@
+node_modules/
+main.js
+sql-wasm.wasm
+styles.css
+*.log
+.DS_Store
+.vscode/
+coverage/
+storybook-static/

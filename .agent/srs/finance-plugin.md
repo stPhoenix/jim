@@ -13,6 +13,7 @@ A desktop-only Obsidian plugin for personal finance tracking. Users import a sta
 ## 2. Scope
 
 ### In Scope (v1)
+
 - CSV import with fixed schema (schema TBD — see §13).
 - Multi-account ledger; accounts auto-discovered from CSV and user-managed.
 - Multi-currency: original amount/currency stored verbatim; conversion to user-set main currency at view time using cached historical FX rates.
@@ -24,6 +25,7 @@ A desktop-only Obsidian plugin for personal finance tracking. Users import a sta
 - Settings: main currency, soft-delete retention days, FX provider config, sample CSV download.
 
 ### Out of Scope (v1)
+
 - Mobile platforms.
 - Bulk edit / bulk recategorize.
 - Budget targets, alerts, forecasting.
@@ -34,15 +36,15 @@ A desktop-only Obsidian plugin for personal finance tracking. Users import a sta
 
 ## 3. Definitions
 
-| Term | Meaning |
-|---|---|
-| Txn | A single transaction row. |
-| Main currency | Display currency selected in settings. All charts/totals shown in this. |
-| Original currency | Currency the txn was actually executed in (per CSV row). |
-| Account | Source pool of funds (e.g. "Checking", "Visa"). String identifier from CSV. |
+| Term                   | Meaning                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| Txn                    | A single transaction row.                                                                        |
+| Main currency          | Display currency selected in settings. All charts/totals shown in this.                          |
+| Original currency      | Currency the txn was actually executed in (per CSV row).                                         |
+| Account                | Source pool of funds (e.g. "Checking", "Visa"). String identifier from CSV.                      |
 | Opening balance ledger | Per-account list of `(date, amount)` entries representing balance at points before CSV coverage. |
-| Soft delete | Txn flagged `deleted_at`, hidden from default views, purged after retention window. |
-| FX rate | Exchange rate `(date, base, quote) → rate`. ECB reference rate via Frankfurter. |
+| Soft delete            | Txn flagged `deleted_at`, hidden from default views, purged after retention window.              |
+| FX rate                | Exchange rate `(date, base, quote) → rate`. ECB reference rate via Frankfurter.                  |
 
 ## 4. Users
 
@@ -59,7 +61,7 @@ A desktop-only Obsidian plugin for personal finance tracking. Users import a sta
 - **FR-IMPORT-05** Plugin SHALL deduplicate rows on import using the following precedence:
   1. **Strong key**: if both incoming row and an existing row have a non-empty `transaction_id` and they match (case-sensitive, trimmed), treat as duplicate regardless of other field values.
   2. **Fallback hash**: otherwise compute `hash(date, original_amount, original_currency, description, account)`. If an existing row has the same hash, treat as duplicate.
-  Re-importing the same CSV SHALL NOT duplicate txns under either key.
+     Re-importing the same CSV SHALL NOT duplicate txns under either key.
 - **FR-IMPORT-06** On import, the plugin SHALL collect distinct `(date, original_currency)` pairs, query FX cache, and batch-fetch any missing rates from the configured FX provider.
 - **FR-IMPORT-07** Import SHALL succeed even if FX backfill fails; affected txns SHALL be flagged "rate pending" in the UI with a manual retry action.
 - **FR-IMPORT-08** Plugin SHALL auto-discover new accounts from the CSV `account` column and create matching account records (default name = column value).
@@ -219,6 +221,7 @@ Indexes: `transactions(date)`, `transactions(account_id)`, `transactions(categor
 ## 8. External Interfaces
 
 ### 8.1 Frankfurter FX API
+
 - Base: `https://api.frankfurter.dev/v1`
 - Single date: `GET /{date}?base={base}&symbols={quote}`
 - Range: `GET /{start}..{end}?base={base}&symbols={quote1,quote2,...}`
@@ -228,6 +231,7 @@ Indexes: `transactions(date)`, `transactions(account_id)`, `transactions(categor
 ### 8.2 CSV Schema
 
 **Format rules**:
+
 - Encoding: UTF-8 only.
 - Field separator: `,` (comma).
 - Header row: required, exact column names as below, lowercase snake_case, exact order.
@@ -238,18 +242,19 @@ Indexes: `transactions(date)`, `transactions(account_id)`, `transactions(categor
 
 **Columns** (all required, in this order):
 
-| # | Name | Type | Constraints | Example |
-|---|---|---|---|---|
-| 1 | `date` | string | ISO `yyyy-mm-dd`, valid calendar date, not in future | `2026-05-08` |
-| 2 | `amount` | decimal | Signed; non-zero; up to 2 fractional digits; no thousands sep | `-42.50` |
-| 3 | `currency` | string | ISO 4217 3-letter uppercase | `USD` |
-| 4 | `category` | string | Non-empty; trimmed | `Groceries` |
-| 5 | `description` | string | Non-empty; trimmed; commas inside MUST be quoted per RFC 4180 | `Whole Foods Market` |
-| 6 | `account` | string | Non-empty; trimmed | `Chase Checking` |
-| 7 | `transaction_id` | string | Optional; empty = none; non-empty = bank-provided external id used as strong dedup key (FR-IMPORT-05) | `BANK-TXN-998877` |
-| 8 | `transfer_id` | string | Optional; empty = not a transfer; non-empty = pair key shared by both halves of a transfer | `t-2026-05-08-001` |
+| #   | Name             | Type    | Constraints                                                                                           | Example              |
+| --- | ---------------- | ------- | ----------------------------------------------------------------------------------------------------- | -------------------- |
+| 1   | `date`           | string  | ISO `yyyy-mm-dd`, valid calendar date, not in future                                                  | `2026-05-08`         |
+| 2   | `amount`         | decimal | Signed; non-zero; up to 2 fractional digits; no thousands sep                                         | `-42.50`             |
+| 3   | `currency`       | string  | ISO 4217 3-letter uppercase                                                                           | `USD`                |
+| 4   | `category`       | string  | Non-empty; trimmed                                                                                    | `Groceries`          |
+| 5   | `description`    | string  | Non-empty; trimmed; commas inside MUST be quoted per RFC 4180                                         | `Whole Foods Market` |
+| 6   | `account`        | string  | Non-empty; trimmed                                                                                    | `Chase Checking`     |
+| 7   | `transaction_id` | string  | Optional; empty = none; non-empty = bank-provided external id used as strong dedup key (FR-IMPORT-05) | `BANK-TXN-998877`    |
+| 8   | `transfer_id`    | string  | Optional; empty = not a transfer; non-empty = pair key shared by both halves of a transfer            | `t-2026-05-08-001`   |
 
 **Example**:
+
 ```csv
 date,amount,currency,category,description,account,transaction_id,transfer_id
 2026-05-08,-42.50,USD,Groceries,Whole Foods Market,Chase Checking,BANK-TXN-998877,
@@ -262,6 +267,7 @@ date,amount,currency,category,description,account,transaction_id,transfer_id
 **Sample CSV**: shipped with plugin, downloadable from settings (FR-IMPORT-01).
 
 ### 8.3 Obsidian APIs
+
 - `Plugin`, `ItemView`, `WorkspaceLeaf`, `Vault` (DB blob read/write), `Notice`, `addRibbonIcon`, `addCommand`, `PluginSettingTab`, `loadData` / `saveData` (non-secret config mirror).
 
 ## 9. UI / UX
@@ -294,13 +300,13 @@ date,amount,currency,category,description,account,transaction_id,transfer_id
 
 ## 12. Risks
 
-| Risk | Likelihood | Impact | Mitigation |
-|---|---|---|---|
-| sql.js WASM load slow on cold start | Med | Med | Lazy-load on view open; show loading state |
-| Frankfurter outage | Low | Low | Cache; "rate pending" badge; manual retry; provider abstraction |
-| User imports very large CSV (>50k rows) | Low | Med | Stream parse; warn at import; virtualise table |
-| Vault sync corrupts sqlite blob | Low | High | Save on close + debounce; document sync caveat in README |
-| Bundle size overrun (Recharts + sql.js) | Med | Med | Tree-shake Recharts imports; lazy-load WASM |
+| Risk                                    | Likelihood | Impact | Mitigation                                                      |
+| --------------------------------------- | ---------- | ------ | --------------------------------------------------------------- |
+| sql.js WASM load slow on cold start     | Med        | Med    | Lazy-load on view open; show loading state                      |
+| Frankfurter outage                      | Low        | Low    | Cache; "rate pending" badge; manual retry; provider abstraction |
+| User imports very large CSV (>50k rows) | Low        | Med    | Stream parse; warn at import; virtualise table                  |
+| Vault sync corrupts sqlite blob         | Low        | High   | Save on close + debounce; document sync caveat in README        |
+| Bundle size overrun (Recharts + sql.js) | Med        | Med    | Tree-shake Recharts imports; lazy-load WASM                     |
 
 ## 13. Open Questions
 

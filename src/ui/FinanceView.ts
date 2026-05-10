@@ -1,0 +1,93 @@
+import { ItemView, type WorkspaceLeaf } from 'obsidian';
+import { createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import type { Logger } from '@/logging/logger';
+import { LoggerContext } from '@/runtime/loggerContext';
+import type { FinanceDb } from '@/db/financeDb';
+import type { FxProvider } from '@/fx/types';
+import { FinanceViewBody } from '@/ui/dashboard/FinanceViewBody';
+import { FinanceViewShell } from '@/ui/FinanceViewShell';
+import { FINANCE_ROOT_CLASS, PLUGIN_ROOT_CLASS, VIEW_TYPE_FINANCE } from '@/types';
+
+export type FinanceDbProvider = () => Promise<FinanceDb>;
+
+export interface FinanceViewDeps {
+  readonly logger: Logger;
+  readonly dbProvider: FinanceDbProvider;
+  readonly fxProvider: FxProvider;
+  readonly mainCurrency: string;
+  readonly onImportCsv?: () => void;
+}
+
+export class FinanceView extends ItemView {
+  private root: Root | null = null;
+  private dbInstance: FinanceDb | null = null;
+  private readonly deps: FinanceViewDeps;
+
+  constructor(leaf: WorkspaceLeaf, deps: FinanceViewDeps) {
+    super(leaf);
+    this.deps = deps;
+  }
+
+  getViewType(): string {
+    return VIEW_TYPE_FINANCE;
+  }
+
+  getDisplayText(): string {
+    return 'Finance dashboard';
+  }
+
+  getIcon(): string {
+    return 'wallet';
+  }
+
+  async onOpen(): Promise<void> {
+    const host = this.containerEl.children[1] as HTMLElement;
+    host.empty();
+    host.addClass(PLUGIN_ROOT_CLASS);
+    host.addClass(FINANCE_ROOT_CLASS);
+    this.root = createRoot(host);
+    this.root.render(
+      createElement(
+        LoggerContext.Provider,
+        { value: this.deps.logger },
+        createElement(FinanceViewShell),
+      ),
+    );
+    this.deps.logger.debug('view.opened', { type: VIEW_TYPE_FINANCE });
+
+    try {
+      this.dbInstance = await this.deps.dbProvider();
+      if (!this.root) return;
+      this.root.render(
+        createElement(
+          LoggerContext.Provider,
+          { value: this.deps.logger },
+          createElement(FinanceViewBody, {
+            db: this.dbInstance,
+            mainCurrency: this.deps.mainCurrency,
+            fxProvider: this.deps.fxProvider,
+            logger: this.deps.logger,
+            app: this.app,
+            onImportCsv: this.deps.onImportCsv,
+          }),
+        ),
+      );
+    } catch (error) {
+      this.deps.logger.error('view.dbLoadFailed', { error: String(error) });
+    }
+  }
+
+  async onClose(): Promise<void> {
+    this.root?.unmount();
+    this.root = null;
+    if (this.dbInstance?.isDirty()) {
+      try {
+        await this.dbInstance.flush();
+      } catch (error) {
+        this.deps.logger.error('view.dbFlushFailed', { error: String(error) });
+      }
+    }
+    this.deps.logger.debug('view.closed', { type: VIEW_TYPE_FINANCE });
+  }
+}

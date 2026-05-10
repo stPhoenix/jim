@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_FILTER_STATE, useFinanceFilterStore } from '@/state/financeFilterStore';
+
+describe('useFinanceFilterStore', () => {
+  beforeEach(() => {
+    useFinanceFilterStore.setState({ ...DEFAULT_FILTER_STATE });
+  });
+
+  it('AC1 — default state matches documented defaults', () => {
+    const s = useFinanceFilterStore.getState();
+    expect(s.dateRange).toEqual({ preset: 'last-12-months' });
+    expect(s.categories).toEqual([]);
+    expect(s.accounts).toEqual([]);
+    expect(s.currencies).toEqual([]);
+    expect(s.includeDeleted).toBe(false);
+  });
+
+  it('AC2 — toggleCategory adds then removes', () => {
+    const { toggleCategory } = useFinanceFilterStore.getState();
+    toggleCategory('Groceries');
+    expect(useFinanceFilterStore.getState().categories).toEqual(['Groceries']);
+    toggleCategory('Groceries');
+    expect(useFinanceFilterStore.getState().categories).toEqual([]);
+  });
+
+  it('AC3 — setDateRange records preset (resolver runs at consumer side with fixed clock)', () => {
+    useFinanceFilterStore.getState().setDateRange({ preset: 'this-month' });
+    expect(useFinanceFilterStore.getState().dateRange).toEqual({ preset: 'this-month' });
+  });
+
+  it('AC4 — clearFilters resets all five fields atomically', () => {
+    const s = useFinanceFilterStore.getState();
+    s.setDateRange({ preset: 'this-month' });
+    s.toggleCategory('Rent');
+    s.setAccounts(['acct-1']);
+    s.setCurrencies(['EUR']);
+    s.setIncludeDeleted(true);
+
+    s.clearFilters();
+
+    const after = useFinanceFilterStore.getState();
+    expect(after.dateRange).toEqual(DEFAULT_FILTER_STATE.dateRange);
+    expect(after.categories).toEqual([]);
+    expect(after.accounts).toEqual([]);
+    expect(after.currencies).toEqual([]);
+    expect(after.includeDeleted).toBe(false);
+  });
+
+  it('setAccounts/setCurrencies/setIncludeDeleted update independently', () => {
+    const s = useFinanceFilterStore.getState();
+    s.setAccounts(['a']);
+    s.setCurrencies(['EUR']);
+    s.setIncludeDeleted(true);
+    const after = useFinanceFilterStore.getState();
+    expect(after.accounts).toEqual(['a']);
+    expect(after.currencies).toEqual(['EUR']);
+    expect(after.includeDeleted).toBe(true);
+  });
+});
