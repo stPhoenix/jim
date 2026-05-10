@@ -1,5 +1,6 @@
 import type { Preview } from '@storybook/react-vite';
 import './obsidian-theme.css';
+import '../src/styles.css';
 
 const preview: Preview = {
   parameters: {

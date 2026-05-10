@@ -63,6 +63,11 @@ src/util/                Generic helpers (debounce, FIFO queue).
 ```
 src/ui/FinanceViewShell.tsx        Wrapper used as the FinanceView mount point.
 src/ui/SettingsTabShell.tsx        Settings panel React tree (mounted into PluginSettingTab).
+src/ui/ComposedDashboard.stories.tsx  Composed dashboard story: DashboardShell with all widgets
+                                      mounted in slots from inline fixtures (populated/empty/loading/
+                                      mixed-currency variants).
+src/ui/ImportWorkflow.stories.tsx  Simulated CSV import workflow: idle/parsing/success/validation-error/
+                                   transfer-gate-error stages with mock Notice + status bar.
 src/ui/*.stories.tsx               Storybook stories for shells.
 
 src/ui/dashboard/                  Dashboard composition: DashboardShell, FilterBar, FinanceViewBody, EmptyState.
