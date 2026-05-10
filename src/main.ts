@@ -3,7 +3,7 @@ import { FinanceView } from '@/ui/FinanceView';
 import { JimSettingTab } from '@/ui/JimSettingTab';
 import { Logger } from '@/logging/logger';
 import { VaultFileSink } from '@/adapters/vaultFileSink';
-import { notify } from '@/adapters/notify';
+import { notify, notifyStart } from '@/adapters/notify';
 import { downloadSampleCsv, type DownloadOutcome } from '@/adapters/sampleCsvDownloader';
 import { loadFinanceDb, type FinanceDb } from '@/db';
 import { DEFAULT_SAMPLE_PATH, SAMPLE_CSV } from '@/csv';
@@ -121,6 +121,9 @@ export default class JimPlugin extends Plugin {
 
   async runRetentionSweep(opts: { surfaceNotice?: boolean } = {}): Promise<SweepResult> {
     const surfaceNotice = opts.surfaceNotice ?? true;
+    const handle = surfaceNotice
+      ? notifyStart('Retention sweep…', { logger: this.logger, event: 'retention' })
+      : null;
     try {
       const db = await this.getFinanceDb();
       const txns = new TransactionsAdapter({ db });
@@ -130,15 +133,11 @@ export default class JimPlugin extends Plugin {
         retentionDays: this.settings.retentionDays,
         logger: this.logger,
       });
-      if (surfaceNotice) {
-        notify(`Removed ${result.removed} transactions`, 'info', { logger: this.logger });
-      }
+      handle?.finish('success', `Removed ${result.removed} transactions`);
       return result;
     } catch (error) {
       this.logger.error('retention.failed', { error: String(error) });
-      if (surfaceNotice) {
-        notify('Retention sweep failed. Check log.', 'error', { logger: this.logger });
-      }
+      handle?.finish('error', 'Retention sweep failed. Check log.');
       return { removed: 0 };
     }
   }
@@ -146,6 +145,7 @@ export default class JimPlugin extends Plugin {
   private async runImportCsv(): Promise<ImportResult | null> {
     const text = await pickCsvText();
     if (text === null) return null;
+    const handle = notifyStart('Importing CSV…', { logger: this.logger, event: 'import.csv' });
     try {
       const db = await this.getFinanceDb();
       const accounts = new AccountsAdapter({ db });
@@ -167,10 +167,9 @@ export default class JimPlugin extends Plugin {
       });
       if (result.ok) {
         const s = result.summary;
-        notify(
+        handle.finish(
+          'success',
           `Imported ${s.importedRows} rows · ${s.newAccounts} new accounts · ${s.enrichedRows} enriched · ${s.orphanTransfers} orphan transfers`,
-          'info',
-          { logger: this.logger },
         );
         if (s.fxBackfillPairs.length > 0) {
           void this.runFxBackfill(s.fxBackfillPairs);
@@ -180,25 +179,22 @@ export default class JimPlugin extends Plugin {
           .slice(0, 5)
           .map((e) => `${e.transfer_id}: ${e.reason}`)
           .join('\n');
-        notify(`Import rejected (transfer validation):\n${sample}`, 'error', {
-          logger: this.logger,
-        });
+        handle.finish('error', `Import rejected (transfer validation):\n${sample}`);
       } else {
         const errs = result.rowErrors ?? [];
         const sample = errs
           .slice(0, 5)
           .map((e) => `row ${e.row} · ${e.field}: ${e.reason}`)
           .join('\n');
-        notify(
-          `Import rejected (${result.stage}). First errors:\n${sample}\n${errs.length > 5 ? '…see log for full report' : ''}`,
+        handle.finish(
           'error',
-          { logger: this.logger },
+          `Import rejected (${result.stage}). First errors:\n${sample}\n${errs.length > 5 ? '…see log for full report' : ''}`,
         );
       }
       return result;
     } catch (error) {
       this.logger.error('import.failed', { error: String(error) });
-      notify('Import failed. Check log for details.', 'error', { logger: this.logger });
+      handle.finish('error', 'Import failed. Check log for details.');
       throw error;
     }
   }
@@ -260,15 +256,23 @@ export default class JimPlugin extends Plugin {
   private async changeMainCurrency(currency: string): Promise<void> {
     if (currency.length !== 3) return;
     if (currency === this.settings.mainCurrency) return;
-    this.settings.mainCurrency = currency;
-    await this.saveData(this.settings);
-    notify(`Main currency changed to ${currency}; refreshing FX cache.`, 'info', {
+    const handle = notifyStart(`Switching main currency to ${currency}…`, {
       logger: this.logger,
+      event: 'currency.change',
     });
-    await this.runFxBackfillFromDb();
-    const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_FINANCE)[0];
-    const view = leaf?.view;
-    if (view instanceof FinanceView) view.setMainCurrency(currency);
+    try {
+      this.settings.mainCurrency = currency;
+      await this.saveData(this.settings);
+      await this.runFxBackfillFromDb();
+      const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_FINANCE)[0];
+      const view = leaf?.view;
+      if (view instanceof FinanceView) view.setMainCurrency(currency);
+      handle.finish('success', `Main currency changed to ${currency}.`);
+    } catch (error) {
+      this.logger.error('currency.change.failed', { error: String(error) });
+      handle.finish('error', `Failed to switch main currency to ${currency}. Check log.`);
+      throw error;
+    }
   }
 
   private async openAccountMgmt(): Promise<void> {
@@ -313,6 +317,11 @@ export default class JimPlugin extends Plugin {
   }
 
   async runFxBackfill(pairs: ReadonlyArray<{ date: string; currency: string }>): Promise<void> {
+    if (pairs.length === 0) return;
+    const handle = notifyStart(`FX backfill: ${pairs.length} pair(s)…`, {
+      logger: this.logger,
+      event: 'fx.backfill',
+    });
     try {
       const db = await this.getFinanceDb();
       const cache = new FxCache({ db });
@@ -323,18 +332,16 @@ export default class JimPlugin extends Plugin {
         logger: this.logger,
       });
       if (report.failed.length > 0) {
-        notify(
-          `FX backfill: ${report.fetched} cached, ${report.failed.length} pending — retry from the table.`,
+        handle.finish(
           'warn',
-          { logger: this.logger },
+          `FX backfill: ${report.fetched} cached, ${report.failed.length} pending — retry from the table.`,
         );
-      } else if (report.fetched > 0) {
-        notify(`FX backfill: ${report.fetched} rates cached.`, 'info', {
-          logger: this.logger,
-        });
+      } else {
+        handle.finish('success', `FX backfill: ${report.fetched} rates cached.`);
       }
     } catch (error) {
       this.logger.error('fx.backfill.failed', { error: String(error) });
+      handle.finish('error', 'FX backfill failed. Check log.');
     }
   }
 

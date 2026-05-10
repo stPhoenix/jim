@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect } from 'react';
 import { fn } from 'storybook/test';
 import { DashboardShell } from '@/ui/dashboard/DashboardShell';
-import { BalanceWidget } from '@/ui/widgets/BalanceWidget';
+import { BalanceCard } from '@/ui/widgets/BalanceCard';
 import { CashflowWidget } from '@/ui/widgets/CashflowWidget';
 import { Pies } from '@/ui/widgets/Pies';
 import { TxnTable, type TxnTableRow } from '@/ui/widgets/TxnTable';
@@ -10,6 +10,7 @@ import { TransfersSection } from '@/ui/widgets/TransfersSection';
 import type { TransferStatus } from '@/transfers/types';
 import type { TransferRow } from '@/transfers/transferRows';
 import { useFinanceFilterStore, DEFAULT_FILTER_STATE } from '@/state/financeFilterStore';
+import { useNotificationsStore } from '@/state/notificationsStore';
 import {
   DEFAULT_ACCOUNT_OPTIONS,
   DEFAULT_CATEGORIES,
@@ -19,6 +20,7 @@ import {
   DEFAULT_PIE_EXPENSE_VS_INCOME,
   DEFAULT_PIE_EXPENSE_BY_CATEGORY,
   DEFAULT_PIE_INCOME_BY_CATEGORY,
+  DEFAULT_NOTIFICATION_ENTRIES,
   createTxnTableRow,
   createTransferRow,
 } from '@/testing/fixtures';
@@ -231,6 +233,14 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
   useEffect(() => {
     clearFilters();
   }, [clearFilters, mode]);
+  useEffect(() => {
+    if (mode === 'populated' || mode === 'mixed-currency') {
+      useNotificationsStore.setState({ entries: DEFAULT_NOTIFICATION_ENTRIES });
+    } else {
+      useNotificationsStore.setState({ entries: [] });
+    }
+    return () => useNotificationsStore.setState({ entries: [] });
+  }, [mode]);
 
   if (mode === 'loading') {
     return (
@@ -245,7 +255,7 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         onImportCsv={fn()}
         slots={{
           balanceWidget: (
-            <BalanceWidget
+            <BalanceCard
               mainCurrency={mainCurrency}
               accounts={[]}
               aggregateBalance={0}
@@ -300,7 +310,7 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
       onImportCsv={fn()}
       slots={{
         balanceWidget: (
-          <BalanceWidget
+          <BalanceCard
             mainCurrency={mainCurrency}
             accounts={DEFAULT_ACCOUNT_OPTIONS}
             aggregateBalance={15_975.88}

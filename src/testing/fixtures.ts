@@ -5,6 +5,7 @@ import type { Transaction } from '@/transactions/types';
 import type { TransferRow } from '@/transfers/transferRows';
 import type { TransferStatus } from '@/transfers/types';
 import type { TxnTableRow } from '@/ui/widgets/TxnTable';
+import type { NotificationEntry } from '@/state/notificationsStore';
 
 const NOW = '2026-05-10T00:00:00.000Z';
 
@@ -219,3 +220,61 @@ export const DEFAULT_PER_ACCOUNT_BALANCE = new Map<
   ['acct-savings', { balance: 12_500.0, ratePending: false }],
   ['acct-credit', { balance: -845.62, ratePending: true }],
 ]);
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+const NOTIF_BASE = Date.parse('2026-05-10T12:00:00.000Z');
+
+function notif(
+  id: string,
+  tone: NotificationEntry['tone'],
+  message: string,
+  event: string,
+  running: boolean,
+  ageSeconds: number,
+): NotificationEntry {
+  const t = NOTIF_BASE - ageSeconds * 1000;
+  return { id, tone, message, event, running, createdAt: t, updatedAt: t };
+}
+
+export const DEFAULT_RUNNING_NOTIFICATION: NotificationEntry = notif(
+  'n-import-running',
+  'info',
+  'Importing CSV…',
+  'import.csv',
+  true,
+  3,
+);
+
+export const DEFAULT_NOTIFICATION_ENTRIES: readonly NotificationEntry[] = [
+  notif('n-1', 'info', 'Switching main currency…', 'currency.change', true, 2),
+  notif('n-2', 'success', 'Imported 124 rows · 3 new accounts', 'import.csv', false, 30),
+  notif(
+    'n-3',
+    'warn',
+    'FX backfill: 18 cached, 2 pending — retry from the table',
+    'fx.backfill',
+    false,
+    90,
+  ),
+  notif('n-4', 'error', 'Retention sweep failed. Check log.', 'retention', false, 600),
+  notif('n-5', 'info', 'Removed 4 transactions', 'retention', false, 1800),
+];
+
+export const DEFAULT_OVERFLOW_NOTIFICATIONS: readonly NotificationEntry[] = Array.from(
+  { length: 60 },
+  (_, i) => {
+    const tones: NotificationEntry['tone'][] = ['info', 'success', 'warn', 'error'];
+    const tone = tones[i % tones.length]!;
+    return notif(
+      `n-overflow-${i}`,
+      tone,
+      `Event #${i + 1} — sample message`,
+      `bulk.${i}`,
+      false,
+      i * 5,
+    );
+  },
+);

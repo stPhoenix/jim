@@ -1,7 +1,14 @@
+import { useEffect } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { DashboardShell } from './DashboardShell';
-import { DEFAULT_ACCOUNT_OPTIONS } from '@/testing/fixtures';
+import { BalanceCard } from '@/ui/widgets/BalanceCard';
+import {
+  DEFAULT_ACCOUNT_OPTIONS,
+  DEFAULT_NOTIFICATION_ENTRIES,
+  DEFAULT_PER_ACCOUNT_BALANCE,
+} from '@/testing/fixtures';
+import { useNotificationsStore } from '@/state/notificationsStore';
 
 const meta: Meta<typeof DashboardShell> = {
   title: 'Dashboard / DashboardShell',
@@ -21,16 +28,40 @@ export default meta;
 type Story = StoryObj<typeof DashboardShell>;
 
 const stubSlots = {
-  balanceWidget: <div className="jim-widget-stub">[BalanceWidget slot]</div>,
+  balanceWidget: (
+    <BalanceCard
+      mainCurrency="EUR"
+      accounts={DEFAULT_ACCOUNT_OPTIONS}
+      aggregateBalance={15_975.88}
+      aggregateRatePending={false}
+      perAccountBalance={DEFAULT_PER_ACCOUNT_BALANCE}
+      delta={{ absolute: 1_240.16, percent: 8.42 }}
+    />
+  ),
   cashflowWidget: <div className="jim-widget-stub">[CashflowWidget slot]</div>,
   pies: <div className="jim-widget-stub">[Pies slot]</div>,
   table: <div className="jim-widget-stub">[TxnTable slot]</div>,
   transfersSection: <div className="jim-widget-stub">[TransfersSection slot]</div>,
 };
 
+function NotificationsSeeder({ children }: { readonly children: React.ReactNode }) {
+  useEffect(() => {
+    useNotificationsStore.setState({ entries: DEFAULT_NOTIFICATION_ENTRIES });
+    return () => useNotificationsStore.setState({ entries: [] });
+  }, []);
+  return <>{children}</>;
+}
+
+const seededDecorator = (Story: React.ComponentType) => (
+  <NotificationsSeeder>
+    <Story />
+  </NotificationsSeeder>
+);
+
 export const DefaultSlots: Story = {
   name: 'shell:default-slots',
   args: { slots: stubSlots },
+  decorators: [seededDecorator],
 };
 
 export const EmptyFiltered: Story = {
@@ -63,10 +94,12 @@ export const Loading: Story = {
 export const NoFilterBarActions: Story = {
   name: 'shell:no-filter-actions',
   args: { slots: stubSlots, onImportCsv: undefined },
+  decorators: [seededDecorator],
 };
 
 export const SidebarViewport: Story = {
   name: 'shell:sidebar-viewport',
   globals: { jimViewport: 'sidebar' },
   args: { slots: stubSlots },
+  decorators: [seededDecorator],
 };

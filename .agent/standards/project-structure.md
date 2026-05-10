@@ -50,7 +50,7 @@ src/logging/             Logger + VaultFileSink + redaction; rotated log files u
 src/openingBalances/     Opening-balances adapter + types.
 src/retention/           Soft-delete retention sweep (purge rows older than configured days).
 src/runtime/             Plugin-runtime glue (FinanceView, settings tab wiring, ribbon).
-src/state/               Zustand stores (filters, UI flags) + date-range resolver.
+src/state/               Zustand stores (filters, UI flags, notifications) + date-range resolver.
 src/testing/             Shared fixture factories for Storybook stories (not shipped).
 src/transactions/        Transactions adapter + types + computeTxnId hashing.
 src/transfers/           Transfer-pair classification, edit ops, row shaping.
@@ -72,7 +72,8 @@ src/ui/ImportWorkflow.stories.tsx  Simulated CSV import workflow: idle/parsing/s
 src/ui/*.stories.tsx               Storybook stories for shells.
 
 src/ui/dashboard/                  Dashboard composition: DashboardShell, FilterBar, FinanceViewBody, EmptyState.
-src/ui/widgets/                    Read-only widgets: BalanceWidget, Pies, CashflowWidget, TxnTable, TransfersSection.
+src/ui/widgets/                    Read-only widgets: BalanceWidget, BalanceCard, Pies, CashflowWidget,
+                                   TxnTable, TransfersSection, NotificationsPanel.
 src/ui/modals/                     Modal hosts + forms: TxnEditModal/Form, TransferPairPrompt/EditModal/Form,
                                    AccountMgmtModal/Panel, FxInspectorModal/Panel + txnFormSchema.
 src/ui/foundations/                Design-system primitives: DesignTokens (spacing/colour/typography swatches)

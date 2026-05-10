@@ -30,7 +30,7 @@ import {
 } from '@/charts/pieData';
 import { shapeCashflow, type CashflowBucket, type CashflowInput } from '@/charts/cashflowData';
 import { DashboardShell } from '@/ui/dashboard/DashboardShell';
-import { BalanceWidget } from '@/ui/widgets/BalanceWidget';
+import { BalanceCard } from '@/ui/widgets/BalanceCard';
 import { Pies } from '@/ui/widgets/Pies';
 import { CashflowWidget } from '@/ui/widgets/CashflowWidget';
 import { TxnTable, type TxnTableRow } from '@/ui/widgets/TxnTable';
@@ -360,7 +360,7 @@ export function FinanceViewBody({
   }, [snapshot]);
 
   const balanceSlot = snapshot ? (
-    <BalanceWidget
+    <BalanceCard
       mainCurrency={mainCurrency}
       accounts={meta.accounts}
       aggregateBalance={snapshot.aggregate.balance}
@@ -369,7 +369,7 @@ export function FinanceViewBody({
       delta={snapshot.delta}
     />
   ) : (
-    <BalanceWidget
+    <BalanceCard
       mainCurrency={mainCurrency}
       accounts={[]}
       aggregateBalance={0}
