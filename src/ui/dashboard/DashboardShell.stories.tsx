@@ -21,6 +21,7 @@ const meta: Meta<typeof DashboardShell> = {
     mainCurrency: 'EUR',
     visibleTxnCount: 42,
     onImportCsv: fn(),
+    onDownloadSample: fn(),
   },
 };
 export default meta;

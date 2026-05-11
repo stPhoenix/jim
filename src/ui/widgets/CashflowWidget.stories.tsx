@@ -1,16 +1,49 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { CashflowWidget } from './CashflowWidget';
 import { DEFAULT_CASHFLOW_BUCKETS } from '@/testing/fixtures';
+import {
+  CANVAS_PALETTE_IDS,
+  DEFAULT_CANVAS_PALETTE_ID,
+  getChartPalette,
+  type CanvasPaletteId,
+} from '@/charts/colorPalette';
+import type { CashflowBucket } from '@/charts/cashflowData';
 
-const meta: Meta<typeof CashflowWidget> = {
+interface CashflowStoryArgs {
+  readonly mainCurrency: string;
+  readonly paletteId: CanvasPaletteId;
+  readonly buckets: readonly CashflowBucket[];
+  readonly ratePending: boolean;
+}
+
+function CashflowStory(args: CashflowStoryArgs) {
+  return (
+    <CashflowWidget
+      mainCurrency={args.mainCurrency}
+      palette={getChartPalette(args.paletteId)}
+      buckets={args.buckets}
+      ratePending={args.ratePending}
+    />
+  );
+}
+
+const meta: Meta<typeof CashflowStory> = {
   title: 'Widgets / CashflowWidget',
-  component: CashflowWidget,
+  component: CashflowStory,
   parameters: { layout: 'padded' },
-  args: { mainCurrency: 'EUR', buckets: DEFAULT_CASHFLOW_BUCKETS, ratePending: false },
+  args: {
+    mainCurrency: 'EUR',
+    paletteId: DEFAULT_CANVAS_PALETTE_ID,
+    buckets: DEFAULT_CASHFLOW_BUCKETS,
+    ratePending: false,
+  },
+  argTypes: {
+    paletteId: { control: 'select', options: CANVAS_PALETTE_IDS },
+  },
 };
 export default meta;
 
-type Story = StoryObj<typeof CashflowWidget>;
+type Story = StoryObj<typeof CashflowStory>;
 
 export const Populated: Story = { name: 'cashflow:populated' };
 

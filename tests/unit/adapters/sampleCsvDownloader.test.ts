@@ -43,7 +43,7 @@ describe('downloadSampleCsv', () => {
     expect(outcome).toEqual({ status: 'written', path: DEFAULT_SAMPLE_PATH });
     expect(adapter.files.get(DEFAULT_SAMPLE_PATH)).toBe(SAMPLE_CSV);
     expect(confirm).not.toHaveBeenCalled();
-    expect(adapter.dirs.has('.jim/finance')).toBe(true);
+    expect(adapter.dirs.has('jim')).toBe(true);
   });
 
   it('aborts when the file exists and user declines (AC2 No path)', async () => {

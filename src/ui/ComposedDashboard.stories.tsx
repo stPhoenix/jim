@@ -12,6 +12,12 @@ import type { TransferRow } from '@/transfers/transferRows';
 import { useFinanceFilterStore, DEFAULT_FILTER_STATE } from '@/state/financeFilterStore';
 import { useNotificationsStore } from '@/state/notificationsStore';
 import {
+  CANVAS_PALETTE_IDS,
+  DEFAULT_CANVAS_PALETTE_ID,
+  getChartPalette,
+  type CanvasPaletteId,
+} from '@/charts/colorPalette';
+import {
   DEFAULT_ACCOUNT_OPTIONS,
   DEFAULT_CATEGORIES,
   DEFAULT_CURRENCIES,
@@ -226,9 +232,11 @@ const TRANSFER_ROWS: TransferRow[] = [
 interface ComposedArgs {
   readonly mode: 'populated' | 'empty' | 'loading' | 'mixed-currency' | 'retention-zero';
   readonly mainCurrency: string;
+  readonly paletteId: CanvasPaletteId;
 }
 
-function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
+function ComposedDashboard({ mode, mainCurrency, paletteId }: ComposedArgs) {
+  const palette = getChartPalette(paletteId);
   const clearFilters = useFinanceFilterStore((s) => s.clearFilters);
   useEffect(() => {
     clearFilters();
@@ -253,6 +261,7 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         loading
         hasAnyData
         onImportCsv={fn()}
+        onDownloadSample={fn()}
         slots={{
           balanceWidget: (
             <BalanceCard
@@ -280,6 +289,7 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         visibleTxnCount={0}
         hasAnyData={false}
         onImportCsv={fn()}
+        onDownloadSample={fn()}
       />
     );
   }
@@ -294,6 +304,7 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         visibleTxnCount={0}
         hasAnyData
         onImportCsv={fn()}
+        onDownloadSample={fn()}
       />
     );
   }
@@ -308,6 +319,7 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
       mainCurrency={mainCurrency}
       visibleTxnCount={TXN_ROWS.length}
       onImportCsv={fn()}
+      onDownloadSample={fn()}
       slots={{
         balanceWidget: (
           <BalanceCard
@@ -322,6 +334,7 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         cashflowWidget: (
           <CashflowWidget
             mainCurrency={mainCurrency}
+            palette={palette}
             buckets={DEFAULT_CASHFLOW_BUCKETS}
             ratePending={ratePending}
           />
@@ -329,6 +342,7 @@ function ComposedDashboard({ mode, mainCurrency }: ComposedArgs) {
         pies: (
           <Pies
             mainCurrency={mainCurrency}
+            palette={palette}
             expenseVsIncome={DEFAULT_PIE_EXPENSE_VS_INCOME}
             expenseByCategory={DEFAULT_PIE_EXPENSE_BY_CATEGORY}
             incomeByCategory={DEFAULT_PIE_INCOME_BY_CATEGORY}
@@ -358,11 +372,15 @@ const meta: Meta<typeof ComposedDashboard> = {
   title: 'Composed / Dashboard',
   component: ComposedDashboard,
   parameters: { layout: 'fullscreen' },
-  args: { mode: 'populated', mainCurrency: 'EUR' },
+  args: { mode: 'populated', mainCurrency: 'EUR', paletteId: DEFAULT_CANVAS_PALETTE_ID },
   argTypes: {
     mode: {
       control: 'radio',
       options: ['populated', 'empty', 'loading', 'mixed-currency', 'retention-zero'],
+    },
+    paletteId: {
+      control: 'select',
+      options: CANVAS_PALETTE_IDS,
     },
   },
   decorators: [

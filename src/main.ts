@@ -16,6 +16,11 @@ import { OpeningBalancesAdapter } from '@/openingBalances';
 import { AccountMgmtModal } from '@/ui/modals/AccountMgmtModal';
 import { FxInspectorModal } from '@/ui/modals/FxInspectorModal';
 import { VIEW_TYPE_FINANCE } from '@/types';
+import {
+  type CanvasPaletteId,
+  DEFAULT_CANVAS_PALETTE_ID,
+  isCanvasPaletteId,
+} from '@/charts/colorPalette';
 
 const LOG_DIR = '.jim/logs';
 const DB_PATH = '.jim/finance/db.sqlite';
@@ -26,11 +31,13 @@ const RETENTION_STARTUP_DELAY_MS = 5_000;
 interface JimSettings {
   mainCurrency: string;
   retentionDays: number;
+  chartPalette: CanvasPaletteId;
 }
 
 const DEFAULT_SETTINGS: JimSettings = {
   mainCurrency: DEFAULT_MAIN_CURRENCY,
   retentionDays: DEFAULT_RETENTION_DAYS,
+  chartPalette: DEFAULT_CANVAS_PALETTE_ID,
 };
 
 export default class JimPlugin extends Plugin {
@@ -49,6 +56,9 @@ export default class JimPlugin extends Plugin {
 
     const stored = (await this.loadData()) as Partial<JimSettings> | null;
     this.settings = { ...DEFAULT_SETTINGS, ...(stored ?? {}) };
+    if (!isCanvasPaletteId(this.settings.chartPalette)) {
+      this.settings.chartPalette = DEFAULT_CANVAS_PALETTE_ID;
+    }
 
     this.registerView(
       VIEW_TYPE_FINANCE,
@@ -58,8 +68,12 @@ export default class JimPlugin extends Plugin {
           dbProvider: () => this.getFinanceDb(),
           fxProvider: this.getFxProvider(),
           mainCurrency: this.settings.mainCurrency,
+          chartPalette: this.settings.chartPalette,
           onImportCsv: () => {
             void this.runImportCsv();
+          },
+          onDownloadSample: () => {
+            void this.runDownloadSample();
           },
           onChangeMainCurrency: (currency) => {
             void this.changeMainCurrency(currency);
@@ -98,8 +112,12 @@ export default class JimPlugin extends Plugin {
           this.settings.retentionDays = days;
           void this.saveData(this.settings);
         },
+        onChangeChartPalette: (id) => {
+          void this.changeChartPalette(id);
+        },
         getMainCurrency: () => this.settings.mainCurrency,
         getRetentionDays: () => this.settings.retentionDays,
+        getChartPalette: () => this.settings.chartPalette,
         getFxProviderName: () => 'Frankfurter (https://api.frankfurter.dev/v1)',
         getDbPath: () => DB_PATH,
       }),
@@ -272,6 +290,17 @@ export default class JimPlugin extends Plugin {
       this.logger.error('currency.change.failed', { error: String(error) });
       handle.finish('error', `Failed to switch main currency to ${currency}. Check log.`);
       throw error;
+    }
+  }
+
+  private async changeChartPalette(id: CanvasPaletteId): Promise<void> {
+    if (!isCanvasPaletteId(id)) return;
+    if (id === this.settings.chartPalette) return;
+    this.settings.chartPalette = id;
+    await this.saveData(this.settings);
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FINANCE)) {
+      const view = leaf.view;
+      if (view instanceof FinanceView) view.setChartPalette(id);
     }
   }
 

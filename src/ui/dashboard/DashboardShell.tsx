@@ -18,6 +18,7 @@ export interface DashboardShellProps {
   readonly mainCurrency: string;
   readonly visibleTxnCount: number;
   readonly onImportCsv?: () => void;
+  readonly onDownloadSample?: () => void;
   readonly onChangeMainCurrency?: (currency: string) => void;
   readonly slots?: DashboardSlots;
   readonly loading?: boolean;
@@ -36,6 +37,7 @@ export function DashboardShell(props: DashboardShellProps) {
       availableCurrencies={props.availableCurrencies}
       mainCurrency={props.mainCurrency}
       onImportCsv={props.onImportCsv}
+      onDownloadSample={props.onDownloadSample}
       onChangeMainCurrency={props.onChangeMainCurrency}
     />
   );

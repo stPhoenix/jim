@@ -12,6 +12,7 @@ const baseArgs = {
   availableCurrencies: CURRENCIES,
   mainCurrency: 'EUR',
   onImportCsv: fn(),
+  onDownloadSample: fn(),
 };
 
 const meta: Meta<typeof FilterBar> = {

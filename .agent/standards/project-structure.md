@@ -40,7 +40,7 @@ src/styles.css           Source CSS for Tailwind compilation.
 src/accounts/            Accounts adapter + types (CRUD on accounts table).
 src/adapters/            Cross-cutting platform adapters (vault file IO, etc.).
 src/balance/             Pure balance computation + period-over-period delta.
-src/charts/              Pie + cashflow data shaping; chart theme tokens (Obsidian CSS vars).
+src/charts/              Pie + cashflow data shaping; chart theme tokens (Obsidian CSS vars); colour palette catalogue + per-rank/category helpers.
 src/csv/                 papaparse wrapper + Zod row schema + sample-CSV constant.
 src/db/                  sql.js bootstrap, FinanceDb wrapper, migrations, debounced flush.
 src/format/              Locale-aware amount/date formatters.

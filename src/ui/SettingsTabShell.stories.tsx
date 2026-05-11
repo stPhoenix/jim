@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { SettingsTabShell } from './SettingsTabShell';
+import { CANVAS_PALETTE_IDS, DEFAULT_CANVAS_PALETTE_ID } from '@/charts/colorPalette';
 
 const meta: Meta<typeof SettingsTabShell> = {
   title: 'F05+F13 / SettingsTabShell',
@@ -9,7 +10,7 @@ const meta: Meta<typeof SettingsTabShell> = {
   args: {
     onDownloadSample: fn(async () => ({
       status: 'written' as const,
-      path: '.jim/finance/sample.csv',
+      path: 'jim/sample.csv',
     })),
     onImportCsv: fn(async () => undefined),
     onRetentionSweep: fn(async () => undefined),
@@ -18,10 +19,18 @@ const meta: Meta<typeof SettingsTabShell> = {
     onRefetchFx: fn(async () => undefined),
     mainCurrency: 'EUR',
     retentionDays: 90,
+    chartPalette: DEFAULT_CANVAS_PALETTE_ID,
     fxProviderName: 'Frankfurter (https://api.frankfurter.dev/v1)',
     dbPath: '.jim/finance/db.sqlite',
     onChangeMainCurrency: fn(),
     onChangeRetentionDays: fn(),
+    onChangeChartPalette: fn(),
+  },
+  argTypes: {
+    chartPalette: {
+      control: 'select',
+      options: CANVAS_PALETTE_IDS,
+    },
   },
 };
 export default meta;
@@ -37,7 +46,7 @@ export const DownloadAborted: Story = {
   args: {
     onDownloadSample: fn(async () => ({
       status: 'aborted' as const,
-      path: '.jim/finance/sample.csv',
+      path: 'jim/sample.csv',
     })),
   },
 };

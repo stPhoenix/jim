@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Pies } from './Pies';
+import {
+  CANVAS_PALETTE_IDS,
+  CHART_PALETTES,
+  DEFAULT_CANVAS_PALETTE_ID,
+  getChartPalette,
+  type CanvasPaletteId,
+} from '@/charts/colorPalette';
 
 const EXP_VS_INC = [
   { name: 'Expense', value: 2_540.32 },
@@ -18,21 +25,55 @@ const INC_BY_CAT = [
   { name: 'Refund', value: 300.0 },
 ];
 
-const meta: Meta<typeof Pies> = {
+interface PiesStoryArgs {
+  readonly mainCurrency: string;
+  readonly paletteId: CanvasPaletteId;
+  readonly expenseVsIncome: typeof EXP_VS_INC;
+  readonly expenseByCategory: typeof EXP_BY_CAT;
+  readonly incomeByCategory: typeof INC_BY_CAT;
+  readonly ratePending: boolean;
+}
+
+function PiesStory(args: PiesStoryArgs) {
+  return (
+    <Pies
+      mainCurrency={args.mainCurrency}
+      palette={getChartPalette(args.paletteId)}
+      expenseVsIncome={args.expenseVsIncome}
+      expenseByCategory={args.expenseByCategory}
+      incomeByCategory={args.incomeByCategory}
+      ratePending={args.ratePending}
+    />
+  );
+}
+
+const meta: Meta<typeof PiesStory> = {
   title: 'Widgets / Pies',
-  component: Pies,
+  component: PiesStory,
   parameters: { layout: 'padded' },
   args: {
     mainCurrency: 'EUR',
+    paletteId: DEFAULT_CANVAS_PALETTE_ID,
     expenseVsIncome: EXP_VS_INC,
     expenseByCategory: EXP_BY_CAT,
     incomeByCategory: INC_BY_CAT,
     ratePending: false,
   },
+  argTypes: {
+    paletteId: {
+      control: 'select',
+      options: CANVAS_PALETTE_IDS,
+      mapping: Object.fromEntries(CANVAS_PALETTE_IDS.map((id) => [id, id])),
+      description: 'Palette preset',
+      table: {
+        type: { summary: CANVAS_PALETTE_IDS.map((id) => CHART_PALETTES[id].label).join(' | ') },
+      },
+    },
+  },
 };
 export default meta;
 
-type Story = StoryObj<typeof Pies>;
+type Story = StoryObj<typeof PiesStory>;
 
 export const Populated: Story = { name: 'pies:populated' };
 

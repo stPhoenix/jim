@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { PLUGIN_ROOT_CLASS } from '@/types';
 import { SettingsTabShell } from '@/ui/SettingsTabShell';
 import type { DownloadOutcome } from '@/adapters/sampleCsvDownloader';
+import type { CanvasPaletteId } from '@/charts/colorPalette';
 
 export interface JimSettingTabHandlers {
   onDownloadSample: () => Promise<DownloadOutcome>;
@@ -14,8 +15,10 @@ export interface JimSettingTabHandlers {
   onRefetchFx?: () => Promise<unknown>;
   onChangeMainCurrency?: (currency: string) => void;
   onChangeRetentionDays?: (days: number) => void;
+  onChangeChartPalette?: (id: CanvasPaletteId) => void;
   getMainCurrency: () => string;
   getRetentionDays: () => number;
+  getChartPalette: () => CanvasPaletteId;
   getFxProviderName: () => string;
   getDbPath: () => string;
 }
@@ -46,10 +49,12 @@ export class JimSettingTab extends PluginSettingTab {
         onRefetchFx: this.handlers.onRefetchFx,
         mainCurrency: this.handlers.getMainCurrency(),
         retentionDays: this.handlers.getRetentionDays(),
+        chartPalette: this.handlers.getChartPalette(),
         fxProviderName: this.handlers.getFxProviderName(),
         dbPath: this.handlers.getDbPath(),
         onChangeMainCurrency: this.handlers.onChangeMainCurrency,
         onChangeRetentionDays: this.handlers.onChangeRetentionDays,
+        onChangeChartPalette: this.handlers.onChangeChartPalette,
       }),
     );
   }

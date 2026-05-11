@@ -8,6 +8,7 @@ import type { FxProvider } from '@/fx/types';
 import { FinanceViewBody } from '@/ui/dashboard/FinanceViewBody';
 import { FinanceViewShell } from '@/ui/FinanceViewShell';
 import { FINANCE_ROOT_CLASS, PLUGIN_ROOT_CLASS, VIEW_TYPE_FINANCE } from '@/types';
+import type { CanvasPaletteId } from '@/charts/colorPalette';
 
 export type FinanceDbProvider = () => Promise<FinanceDb>;
 
@@ -16,7 +17,9 @@ export interface FinanceViewDeps {
   readonly dbProvider: FinanceDbProvider;
   readonly fxProvider: FxProvider;
   readonly mainCurrency: string;
+  readonly chartPalette: CanvasPaletteId;
   readonly onImportCsv?: () => void;
+  readonly onDownloadSample?: () => void;
   readonly onChangeMainCurrency?: (currency: string) => void;
 }
 
@@ -25,16 +28,24 @@ export class FinanceView extends ItemView {
   private dbInstance: FinanceDb | null = null;
   private deps: FinanceViewDeps;
   private mainCurrency: string;
+  private chartPalette: CanvasPaletteId;
 
   constructor(leaf: WorkspaceLeaf, deps: FinanceViewDeps) {
     super(leaf);
     this.deps = deps;
     this.mainCurrency = deps.mainCurrency;
+    this.chartPalette = deps.chartPalette;
   }
 
   setMainCurrency(currency: string): void {
     if (currency === this.mainCurrency) return;
     this.mainCurrency = currency;
+    void this.renderBody();
+  }
+
+  setChartPalette(id: CanvasPaletteId): void {
+    if (id === this.chartPalette) return;
+    this.chartPalette = id;
     void this.renderBody();
   }
 
@@ -102,10 +113,12 @@ export class FinanceView extends ItemView {
         createElement(FinanceViewBody, {
           db: this.dbInstance,
           mainCurrency: this.mainCurrency,
+          chartPalette: this.chartPalette,
           fxProvider: this.deps.fxProvider,
           logger: this.deps.logger,
           app: this.app,
           onImportCsv: this.deps.onImportCsv,
+          onDownloadSample: this.deps.onDownloadSample,
           onChangeMainCurrency: this.deps.onChangeMainCurrency,
         }),
       ),

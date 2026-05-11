@@ -1,4 +1,10 @@
 import { useState, type ReactNode } from 'react';
+import {
+  CANVAS_PALETTE_IDS,
+  CHART_PALETTES,
+  type CanvasPaletteId,
+  isCanvasPaletteId,
+} from '@/charts/colorPalette';
 
 export interface SettingsTabShellProps {
   readonly onDownloadSample: () => Promise<{ status: 'written' | 'aborted'; path: string }>;
@@ -9,10 +15,12 @@ export interface SettingsTabShellProps {
   readonly onRefetchFx?: () => Promise<unknown>;
   readonly mainCurrency: string;
   readonly retentionDays: number;
+  readonly chartPalette: CanvasPaletteId;
   readonly fxProviderName: string;
   readonly dbPath: string;
   readonly onChangeMainCurrency?: (currency: string) => void;
   readonly onChangeRetentionDays?: (days: number) => void;
+  readonly onChangeChartPalette?: (id: CanvasPaletteId) => void;
 }
 
 type Busy = 'download' | 'import' | 'sweep' | 'refetch' | null;
@@ -128,6 +136,28 @@ export function SettingsTabShell(props: SettingsTabShellProps) {
         >
           {busy === 'sweep' ? 'Sweeping…' : 'Run retention sweep now'}
         </button>
+      </SettingsSection>
+
+      <SettingsSection
+        title="Chart palette"
+        helper="Colour palette used by the pie charts and the cashflow chart."
+      >
+        <label className="jim-settings-inline">
+          <span>Palette</span>
+          <select
+            value={props.chartPalette}
+            onChange={(e) => {
+              const next = e.target.value;
+              if (isCanvasPaletteId(next)) props.onChangeChartPalette?.(next);
+            }}
+          >
+            {CANVAS_PALETTE_IDS.map((id) => (
+              <option key={id} value={id}>
+                {CHART_PALETTES[id].label}
+              </option>
+            ))}
+          </select>
+        </label>
       </SettingsSection>
 
       <SettingsSection title="FX" helper="Main currency, provider, and rate-cache tools.">

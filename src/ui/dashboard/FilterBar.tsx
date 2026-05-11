@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { Calendar, ChevronDown, Coins, Filter, Plus, Wallet, X } from 'lucide-react';
+import { Calendar, ChevronDown, Coins, Download, Filter, Plus, Wallet, X } from 'lucide-react';
 import { useFinanceFilterStore } from '@/state/financeFilterStore';
 import type { DateRangePreset } from '@/state/dateRange';
 
@@ -19,6 +19,7 @@ export interface FilterBarProps {
   readonly availableCurrencies: readonly string[];
   readonly mainCurrency: string;
   readonly onImportCsv?: () => void;
+  readonly onDownloadSample?: () => void;
   readonly onChangeMainCurrency?: (currency: string) => void;
   readonly disabled?: boolean;
 }
@@ -138,6 +139,18 @@ export function FilterBar(props: FilterBarProps) {
         )}
 
         <div className="jim-filter-actions">
+          {props.onDownloadSample && (
+            <button
+              type="button"
+              className="jim-download-sample jim-secondary"
+              onClick={props.onDownloadSample}
+              disabled={disabled}
+              title="Download sample CSV"
+            >
+              <Download size={14} aria-hidden />
+              <span>Sample CSV</span>
+            </button>
+          )}
           {props.onImportCsv && (
             <button
               type="button"

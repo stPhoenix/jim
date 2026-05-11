@@ -29,6 +29,7 @@ import {
   type PieSlice,
 } from '@/charts/pieData';
 import { shapeCashflow, type CashflowBucket, type CashflowInput } from '@/charts/cashflowData';
+import { type CanvasPaletteId, getChartPalette } from '@/charts/colorPalette';
 import { DashboardShell } from '@/ui/dashboard/DashboardShell';
 import { BalanceCard } from '@/ui/widgets/BalanceCard';
 import { Pies } from '@/ui/widgets/Pies';
@@ -46,10 +47,12 @@ import { TransferPairEditModal } from '@/ui/modals/TransferPairEditModal';
 export interface FinanceViewBodyProps {
   readonly db: FinanceDb;
   readonly mainCurrency: string;
+  readonly chartPalette: CanvasPaletteId;
   readonly fxProvider: FxProvider;
   readonly logger: Logger;
   readonly app: App;
   readonly onImportCsv?: () => void;
+  readonly onDownloadSample?: () => void;
   readonly onChangeMainCurrency?: (currency: string) => void;
 }
 
@@ -78,12 +81,15 @@ interface DashboardSnapshot {
 export function FinanceViewBody({
   db,
   mainCurrency,
+  chartPalette,
   fxProvider,
   logger,
   app,
   onImportCsv,
+  onDownloadSample,
   onChangeMainCurrency,
 }: FinanceViewBodyProps) {
+  const palette = useMemo(() => getChartPalette(chartPalette), [chartPalette]);
   const filters = useFinanceFilterStore(
     useShallow((s) => ({
       dateRange: s.dateRange,
@@ -392,12 +398,14 @@ export function FinanceViewBody({
       loading={snapshot === null}
       hasAnyData={hasAnyData}
       onImportCsv={handleImport}
+      onDownloadSample={onDownloadSample}
       onChangeMainCurrency={onChangeMainCurrency}
       slots={{
         balanceWidget: balanceSlot,
         cashflowWidget: snapshot ? (
           <CashflowWidget
             mainCurrency={mainCurrency}
+            palette={palette}
             buckets={snapshot.cashflowBuckets}
             ratePending={snapshot.cashflowRatePending}
           />
@@ -405,6 +413,7 @@ export function FinanceViewBody({
         pies: snapshot ? (
           <Pies
             mainCurrency={mainCurrency}
+            palette={palette}
             expenseVsIncome={snapshot.pieExpenseVsIncome}
             expenseByCategory={snapshot.pieExpenseByCategory}
             incomeByCategory={snapshot.pieIncomeByCategory}
