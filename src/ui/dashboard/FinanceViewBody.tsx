@@ -97,6 +97,7 @@ export function FinanceViewBody({
       categories: s.categories,
       currencies: s.currencies,
       includeDeleted: s.includeDeleted,
+      direction: s.direction,
     })),
   );
 
@@ -126,6 +127,7 @@ export function FinanceViewBody({
         ...(filters.categories.length > 0 ? { categories: filters.categories } : {}),
         ...(filters.currencies.length > 0 ? { currencies: filters.currencies } : {}),
         includeDeleted: filters.includeDeleted,
+        direction: filters.direction,
       });
       const openingBalances = accountList.flatMap((a) => adapters.ob.list(a.id));
 
@@ -306,6 +308,45 @@ export function FinanceViewBody({
     modal.open();
   };
 
+  const handleTransfersBulkDelete = (rows: readonly TransferRow[]) => {
+    if (rows.length === 0) return;
+    const ok = window.confirm(
+      `Soft-delete ${rows.length} transfer pair(s)? Both halves of each will be soft-deleted.`,
+    );
+    if (!ok) return;
+    const pairOps = new TransferPairOps({ db, transactions: adapters.txns });
+    for (const row of rows) {
+      pairOps.softDeletePair(row.transfer_id);
+    }
+    refresh();
+  };
+
+  const handleBulkDelete = (rows: readonly TxnTableRow[]) => {
+    if (!snapshot) return;
+    const pairOps = new TransferPairOps({ db, transactions: adapters.txns });
+    const seenTransferIds = new Set<string>();
+    const singles: TxnTableRow[] = [];
+    for (const row of rows) {
+      const status = snapshot.transferStatusMap.get(row.id);
+      if (status === 'paired' && row.transfer_id) {
+        if (seenTransferIds.has(row.transfer_id)) continue;
+        seenTransferIds.add(row.transfer_id);
+        const ok = window.confirm(
+          `Transaction "${row.description}" is part of a transfer pair. Soft-delete both halves?`,
+        );
+        if (ok) {
+          pairOps.softDeletePair(row.transfer_id);
+        }
+      } else {
+        singles.push(row);
+      }
+    }
+    for (const row of singles) {
+      adapters.txns.softDelete(row.id);
+    }
+    refresh();
+  };
+
   const openPairFlow = (transferId: string, originatingTxnId: string | null) => {
     if (!snapshot) return;
     const halves = snapshot.transferHalvesById.get(transferId);
@@ -450,6 +491,7 @@ export function FinanceViewBody({
               });
               refresh();
             }}
+            onBulkDelete={handleBulkDelete}
           />
         ) : undefined,
         transfersSection: snapshot ? (
@@ -457,6 +499,7 @@ export function FinanceViewBody({
             rows={snapshot.transferRows}
             mainCurrency={mainCurrency}
             onRowClick={(row) => openPairFlow(row.transfer_id, null)}
+            onBulkDelete={handleTransfersBulkDelete}
           />
         ) : undefined,
       }}

@@ -169,6 +169,11 @@ export class TransactionsAdapter {
       where.push(`transfer_id IN (${placeholders(filters.transferIds.length)})`);
       params.push(...filters.transferIds);
     }
+    if (filters.direction === 'expense') {
+      where.push('original_amount < 0');
+    } else if (filters.direction === 'income') {
+      where.push('original_amount > 0');
+    }
     const whereClause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
     return this.db.all<Transaction>(
       `SELECT * FROM transactions ${whereClause} ORDER BY date DESC, id DESC`,

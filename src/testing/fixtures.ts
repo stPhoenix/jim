@@ -198,6 +198,7 @@ export function createTransferRow(
     transfer_id: transferId,
     status,
     date: overrides?.date ?? '2026-05-01',
+    description: overrides?.description ?? `Transfer ${transferId}`,
     from_account_id: overrides?.from_account_id ?? 'acct-checking',
     to_account_id: overrides?.to_account_id ?? 'acct-savings',
     from_account_name: overrides?.from_account_name ?? 'Checking',
@@ -205,6 +206,10 @@ export function createTransferRow(
     original_amount: overrides?.original_amount ?? 1000,
     original_currency: overrides?.original_currency ?? 'EUR',
     amount_in_main: overrides?.amount_in_main ?? 1000,
+    deleted: overrides?.deleted ?? false,
+    ...(overrides?.invalid_reasons !== undefined
+      ? { invalid_reasons: overrides.invalid_reasons }
+      : {}),
   };
 }
 

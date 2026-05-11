@@ -38,6 +38,7 @@ export interface PiesProps {
 
 export const Pies = memo(function Pies(props: PiesProps) {
   const toggleCategory = useFinanceFilterStore((s) => s.toggleCategory);
+  const toggleDirection = useFinanceFilterStore((s) => s.toggleDirection);
   const fmt = tooltipFormatter(props.mainCurrency);
   const palette = props.palette;
 
@@ -61,6 +62,7 @@ export const Pies = memo(function Pies(props: PiesProps) {
         currency={props.mainCurrency}
         formatter={fmt}
         colorOf={(slice) => (slice.name === 'Expense' ? expenseColor : incomeColor)}
+        onSliceClick={(slice) => toggleDirection(slice.name === 'Expense' ? 'expense' : 'income')}
       />
       <PieCard
         title="Expense by category"

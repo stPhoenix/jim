@@ -3,6 +3,7 @@ import { fn } from 'storybook/test';
 import { TxnTable, type TxnTableRow } from './TxnTable';
 import type { TransferStatus } from '@/transfers/types';
 import { createTxnTableRow } from '@/testing/fixtures';
+import { useFinanceFilterStore, DEFAULT_FILTER_STATE } from '@/state/financeFilterStore';
 
 const rows: TxnTableRow[] = [
   createTxnTableRow(
@@ -139,5 +140,137 @@ export const ManyRows: Story = {
         i % 4 === 0 ? null : i % 3 === 0 ? 250 + i : -(20 + i),
       ),
     ),
+    onBulkDelete: fn(),
+  },
+};
+
+const LARGE_ROWS: TxnTableRow[] = Array.from({ length: 80 }, (_, i) =>
+  createTxnTableRow(
+    `lr-${i}`,
+    `2026-04-${String((i % 28) + 1).padStart(2, '0')}`,
+    i % 3 === 0 ? 250 + i : -(20 + i),
+    i % 4 === 0 ? 'USD' : 'EUR',
+    [
+      'Grocery Coffee',
+      'Salary deposit',
+      'Cafe Roma',
+      'Garage Repair',
+      'Transit pass',
+      'Pharmacy purchase',
+      'Gym subscription',
+      'Coffee shop',
+    ][i % 8]!,
+    ['Groceries', 'Dining', 'Salary', 'Transport'][i % 4]!,
+    'acct-checking',
+    'Checking',
+    i % 4 === 0 ? null : i % 3 === 0 ? 250 + i : -(20 + i),
+  ),
+);
+
+export const LazyLoadPaging: Story = {
+  name: 'txn:lazy-load',
+  args: {
+    rows: LARGE_ROWS,
+    initialPageSize: 10,
+    onBulkDelete: fn(),
+  },
+};
+
+export const FuzzySearchActive: Story = {
+  name: 'txn:fuzzy-search-active',
+  args: {
+    rows: LARGE_ROWS,
+    initialPageSize: 100,
+    onBulkDelete: fn(),
+  },
+  decorators: [
+    (Story) => {
+      useFinanceFilterStore.setState({
+        ...DEFAULT_FILTER_STATE,
+        descriptionSearch: 'cof',
+      });
+      return <Story />;
+    },
+  ],
+};
+
+export const DeletedShownToggle: Story = {
+  name: 'txn:deleted-shown',
+  decorators: [
+    (Story) => {
+      useFinanceFilterStore.setState({ ...DEFAULT_FILTER_STATE, includeDeleted: true });
+      return <Story />;
+    },
+  ],
+};
+
+export const DeletedHiddenToggle: Story = {
+  name: 'txn:deleted-hidden',
+  decorators: [
+    (Story) => {
+      useFinanceFilterStore.setState({ ...DEFAULT_FILTER_STATE, includeDeleted: false });
+      return <Story />;
+    },
+  ],
+};
+
+export const BulkDelete: Story = {
+  name: 'txn:bulk-delete',
+  args: {
+    rows,
+    onBulkDelete: fn(),
+  },
+};
+
+export const DirectionMixed: Story = {
+  name: 'txn:direction-mixed',
+  args: {
+    rows: [
+      createTxnTableRow(
+        'inc-1',
+        '2026-05-09',
+        1500,
+        'EUR',
+        'Salary',
+        'Salary',
+        'acct-checking',
+        'Checking',
+        1500,
+      ),
+      createTxnTableRow(
+        'inc-2',
+        '2026-05-08',
+        80,
+        'EUR',
+        'Refund',
+        'Refunds',
+        'acct-checking',
+        'Checking',
+        80,
+      ),
+      createTxnTableRow(
+        'exp-1',
+        '2026-05-07',
+        -22,
+        'EUR',
+        'Coffee',
+        'Dining',
+        'acct-checking',
+        'Checking',
+        -22,
+      ),
+      createTxnTableRow(
+        'exp-2',
+        '2026-05-06',
+        -130,
+        'EUR',
+        'Pharmacy',
+        'Health',
+        'acct-checking',
+        'Checking',
+        -130,
+      ),
+    ],
+    onBulkDelete: fn(),
   },
 };

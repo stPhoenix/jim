@@ -41,4 +41,5 @@ export interface TransactionFilters {
   readonly currencies?: readonly string[];
   readonly transferIds?: readonly string[];
   readonly includeDeleted?: boolean;
+  readonly direction?: 'all' | 'expense' | 'income';
 }

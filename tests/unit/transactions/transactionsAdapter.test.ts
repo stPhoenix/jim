@@ -140,4 +140,28 @@ describe('TransactionsAdapter', () => {
     expect(ctx.txns.list({ categories: ['A', 'B'] }).map((r) => r.category)).toEqual(['B', 'A']);
     expect(ctx.txns.list({ currencies: ['USD'] }).map((r) => r.original_currency)).toEqual(['USD']);
   });
+
+  it('list filters by direction (expense / income)', () => {
+    const a = ctx.account.id;
+    ctx.txns.insert({ ...baseInput(a), date: '2026-03-01', original_amount: -50 });
+    ctx.txns.insert({
+      ...baseInput(a),
+      date: '2026-03-02',
+      original_amount: 200,
+      category: 'Salary',
+    });
+    ctx.txns.insert({
+      ...baseInput(a),
+      date: '2026-03-03',
+      original_amount: -75,
+      category: 'Food',
+    });
+
+    expect(ctx.txns.list({ direction: 'expense' }).every((r) => r.original_amount < 0)).toBe(true);
+    expect(ctx.txns.list({ direction: 'expense' }).length).toBe(2);
+    expect(ctx.txns.list({ direction: 'income' }).every((r) => r.original_amount > 0)).toBe(true);
+    expect(ctx.txns.list({ direction: 'income' }).length).toBe(1);
+    expect(ctx.txns.list({ direction: 'all' }).length).toBe(3);
+    expect(ctx.txns.list({}).length).toBe(3);
+  });
 });

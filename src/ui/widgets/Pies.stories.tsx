@@ -116,3 +116,15 @@ export const NarrowViewport: Story = {
   name: 'pies:narrow-viewport',
   globals: { jimViewport: 'narrow' },
 };
+
+export const ClickableExpenseVsIncome: Story = {
+  name: 'pies:clickable-expense-vs-income',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Click a slice of the expense-vs-income pie to toggle the direction filter. Click again to clear.',
+      },
+    },
+  },
+};

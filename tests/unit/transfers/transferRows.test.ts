@@ -8,12 +8,12 @@ const txn = (over: Partial<Transaction>): Transaction => ({
   date: over.date ?? '2026-04-10',
   original_amount: over.original_amount ?? -100,
   original_currency: over.original_currency ?? 'EUR',
-  description: 'x',
+  description: over.description ?? 'x',
   category: 'Transfer',
   account_id: over.account_id ?? 'A',
   transaction_id: null,
   transfer_id: over.transfer_id ?? 'X',
-  deleted_at: null,
+  deleted_at: over.deleted_at ?? null,
   created_at: '',
   updated_at: '',
 });
@@ -61,6 +61,57 @@ describe('shapeTransferRows', () => {
     const rows = shapeTransferRows(classified, accountNames, new Map());
     expect(rows[0]?.status).toBe('orphan');
     expect(rows[0]?.to_account_name).toBeNull();
+  });
+
+  it('description carries from the negative half', () => {
+    const classified = new Map<string, TransferStatus>([
+      [
+        'X',
+        {
+          kind: 'paired',
+          halves: [
+            txn({ id: 'a', original_amount: -200, account_id: 'A', description: 'Rent move' }),
+            txn({ id: 'b', original_amount: 200, account_id: 'B', description: 'Rent move' }),
+          ],
+        },
+      ],
+    ]);
+    const rows = shapeTransferRows(classified, accountNames, new Map());
+    expect(rows[0]?.description).toBe('Rent move');
+  });
+
+  it('deleted is true only when every half is soft-deleted', () => {
+    const both = new Map<string, TransferStatus>([
+      [
+        'D',
+        {
+          kind: 'paired',
+          halves: [
+            txn({ id: 'a', original_amount: -100, deleted_at: '2026-05-01T00:00:00.000Z' }),
+            txn({
+              id: 'b',
+              original_amount: 100,
+              account_id: 'B',
+              deleted_at: '2026-05-01T00:00:00.000Z',
+            }),
+          ],
+        },
+      ],
+    ]);
+    const partial = new Map<string, TransferStatus>([
+      [
+        'P',
+        {
+          kind: 'paired',
+          halves: [
+            txn({ id: 'a', original_amount: -100, deleted_at: '2026-05-01T00:00:00.000Z' }),
+            txn({ id: 'b', original_amount: 100, account_id: 'B' }),
+          ],
+        },
+      ],
+    ]);
+    expect(shapeTransferRows(both, accountNames, new Map())[0]?.deleted).toBe(true);
+    expect(shapeTransferRows(partial, accountNames, new Map())[0]?.deleted).toBe(false);
   });
 
   it('invalid rows expose reasons', () => {
