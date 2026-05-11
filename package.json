@@ -8,6 +8,7 @@
     "build:js": "node esbuild.config.mjs production",
     "build:css": "postcss src/styles.css -o styles.css",
     "build": "pnpm run build:css && pnpm run build:js",
+    "release:bundle": "node .agent/scripts/release-bundle.mjs",
     "dev:js": "node esbuild.config.mjs",
     "dev:css": "postcss src/styles.css -o styles.css --watch",
     "typecheck": "tsc --noEmit",
