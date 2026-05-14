@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { randomId } from '@/util/randomId';
 
 export const NOTIFICATION_TONES = ['info', 'success', 'warn', 'error'] as const;
 export type NotificationTone = (typeof NOTIFICATION_TONES)[number];
@@ -40,10 +41,7 @@ export type NotificationsStore = NotificationsState & NotificationsActions;
 export const DEFAULT_NOTIFICATIONS_STATE: NotificationsState = { entries: [] };
 
 function generateId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `notif-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+  return randomId('notif');
 }
 
 export const useNotificationsStore = create<NotificationsStore>((set) => ({

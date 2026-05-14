@@ -40,13 +40,13 @@ export class FinanceView extends ItemView {
   setMainCurrency(currency: string): void {
     if (currency === this.mainCurrency) return;
     this.mainCurrency = currency;
-    void this.renderBody();
+    this.renderBody();
   }
 
   setChartPalette(id: CanvasPaletteId): void {
     if (id === this.chartPalette) return;
     this.chartPalette = id;
-    void this.renderBody();
+    this.renderBody();
   }
 
   getViewType(): string {

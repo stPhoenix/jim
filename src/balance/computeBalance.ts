@@ -18,33 +18,51 @@ export interface BalanceResult {
 
 export async function computeBalance(options: ComputeBalanceOptions): Promise<BalanceResult> {
   const { accountId, asOf, openingBalances, txns, convert } = options;
-  let total = 0;
-  let pending = false;
+  const afterOb = await accumulate(
+    openingBalances,
+    (o) => (accountId === undefined || o.account_id === accountId) && o.date <= asOf,
+    (o) => ({ amount: o.amount, currency: o.currency, date: o.date }),
+    convert,
+    { total: 0, pending: false },
+  );
+  const final = await accumulate(
+    txns,
+    (t) =>
+      t.deleted_at === null &&
+      (accountId === undefined || t.account_id === accountId) &&
+      t.date <= asOf,
+    (t) => ({ amount: t.original_amount, currency: t.original_currency, date: t.date }),
+    convert,
+    afterOb,
+  );
+  return { balance: final.total, ratePending: final.pending };
+}
 
-  for (const ob of openingBalances) {
-    if (accountId !== undefined && ob.account_id !== accountId) continue;
-    if (ob.date > asOf) continue;
-    const inMain = await convert(ob.amount, ob.currency, ob.date);
+interface AccumState {
+  readonly total: number;
+  readonly pending: boolean;
+}
+
+async function accumulate<T>(
+  rows: readonly T[],
+  predicate: (row: T) => boolean,
+  extract: (row: T) => { amount: number; currency: string; date: string },
+  convert: ConvertToMain,
+  start: AccumState,
+): Promise<AccumState> {
+  let total = start.total;
+  let pending = start.pending;
+  for (const row of rows) {
+    if (!predicate(row)) continue;
+    const { amount, currency, date } = extract(row);
+    const inMain = await convert(amount, currency, date);
     if (inMain === null) {
       pending = true;
       continue;
     }
     total += inMain;
   }
-
-  for (const t of txns) {
-    if (t.deleted_at !== null) continue;
-    if (accountId !== undefined && t.account_id !== accountId) continue;
-    if (t.date > asOf) continue;
-    const inMain = await convert(t.original_amount, t.original_currency, t.date);
-    if (inMain === null) {
-      pending = true;
-      continue;
-    }
-    total += inMain;
-  }
-
-  return { balance: total, ratePending: pending };
+  return { total, pending };
 }
 
 export interface AggregateBalanceOptions {

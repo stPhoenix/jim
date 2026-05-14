@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 
-export const BEARER_PREFIX_RE = /^Bearer\s+(.+)$/;
+export const BEARER_PREFIX_RE = /^Bearer\s+(\S+)\s*$/;
 
 export function extractBearer(authHeader: string | null | undefined): string | null {
   if (!authHeader) return null;

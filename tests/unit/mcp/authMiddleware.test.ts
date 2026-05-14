@@ -13,6 +13,16 @@ describe('mcp.authMiddleware', () => {
     expect(extractBearer(undefined)).toBe(null);
   });
 
+  it('extractBearer rejects tokens with embedded whitespace', () => {
+    expect(extractBearer(`Bearer ${TOKEN} extra`)).toBe(null);
+    expect(extractBearer(`Bearer ${TOKEN}\tmore`)).toBe(null);
+  });
+
+  it('extractBearer rejects empty token', () => {
+    expect(extractBearer('Bearer ')).toBe(null);
+    expect(extractBearer('Bearer    ')).toBe(null);
+  });
+
   it('compareTokensConstantTime rejects different-length tokens', () => {
     expect(compareTokensConstantTime('abc', 'abcd')).toBe(false);
   });

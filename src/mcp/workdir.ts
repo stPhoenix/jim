@@ -77,7 +77,7 @@ export function slugFor(csvBasenameOrPath: string, now: Date): string {
   const kebab = noExt
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-+|-+$/g, ''); // NOSONAR — anchored alternation, no overlap, O(n)
   const iso = now.toISOString();
   const stamp = `${iso.slice(0, 10)}-${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}`;
   return `${kebab.length > 0 ? kebab : 'csv'}-${stamp}`;

@@ -14,3 +14,4 @@ storybook-static/
 /data.json
 /.claude/skills/gitnexus/
 /release/
+.sonarqube-reports/

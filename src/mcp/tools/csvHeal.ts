@@ -352,8 +352,8 @@ export async function csvDropRowsExec(
   input: { slug: string; rowIndices: number[] },
 ): Promise<CsvHealResult> {
   const ctx = await loadHealContext(deps, input.slug);
+  const parsed = parseCsvOrThrow(ctx.text);
   if (input.rowIndices.length === 0) {
-    const parsed = parseCsvOrThrow(ctx.text);
     return {
       ok: true,
       slug: input.slug,
@@ -367,74 +367,15 @@ export async function csvDropRowsExec(
       },
     };
   }
-  const parsed = parseCsvOrThrow(ctx.text);
-  const negatives = input.rowIndices.filter((i) => i < 0);
-  const overflows = input.rowIndices.filter((i) => i >= parsed.rows.length);
-  if (negatives.length > 0 || overflows.length > 0) {
-    const maxRowIndex = parsed.rows.length - 1;
-    const parts: string[] = [];
-    if (overflows.length > 0)
-      parts.push(`[${overflows.join(',')}] exceed maxRowIndex=${maxRowIndex}`);
-    if (negatives.length > 0) parts.push(`[${negatives.join(',')}] are negative`);
-    throw new McpFsError(
-      invalidInput({
-        hint: `rowIndices out of range: ${parts.join('; ')}`,
-        details: {
-          negativeIndices: negatives,
-          outOfRangeIndices: overflows,
-          maxRowIndex,
-        },
-      }),
-    );
-  }
+  validateRowIndices(input.rowIndices, parsed.rows.length);
+
   const drops = new Set(input.rowIndices);
   const sortedDrops = [...drops].sort((a, b) => a - b);
   const newRows = parsed.rows.filter((_, i) => !drops.has(i));
-
-  const shiftMap = new Map<number, number | null>();
-  let dropped = 0;
-  for (let i = 0; i < parsed.rows.length; i++) {
-    if (drops.has(i)) {
-      shiftMap.set(i, null);
-      dropped++;
-    } else {
-      shiftMap.set(i, i - dropped);
-    }
-  }
+  const shiftMap = buildShiftMap(parsed.rows.length, drops);
 
   const classificationsPath = `${ctx.workdir}/classifications.jsonl`;
-  const hadClassifications = await deps.fs.exists(classificationsPath);
-  let previousClassificationsText: string | null = null;
-  let nextClassificationsText = '';
-  let droppedClassifications = 0;
-  let shiftedClassifications = 0;
-  if (hadClassifications) {
-    previousClassificationsText = await deps.fs.read(classificationsPath);
-    const surviving: Classification[] = [];
-    for (const line of previousClassificationsText.split('\n')) {
-      const trimmed = line.trim();
-      if (trimmed.length === 0) continue;
-      let raw: unknown;
-      try {
-        raw = JSON.parse(trimmed);
-      } catch {
-        continue;
-      }
-      const safe = ClassificationSchema.safeParse(raw);
-      if (!safe.success) continue;
-      const mapped = shiftMap.get(safe.data.rowIndex);
-      if (mapped === undefined) continue;
-      if (mapped === null) {
-        droppedClassifications++;
-        continue;
-      }
-      if (mapped !== safe.data.rowIndex) shiftedClassifications++;
-      surviving.push({ ...safe.data, rowIndex: mapped });
-    }
-    surviving.sort((a, b) => a.rowIndex - b.rowIndex);
-    nextClassificationsText =
-      surviving.map((c) => JSON.stringify(c)).join('\n') + (surviving.length > 0 ? '\n' : '');
-  }
+  const shifted = await shiftClassifications(deps, classificationsPath, shiftMap);
 
   const newCsvText = trailingNewline(unparseCsv(parsed.headers, newRows, parsed.delimiter));
   const reparsed = await finaliseHeal({
@@ -442,8 +383,8 @@ export async function csvDropRowsExec(
     ctx,
     toolName: CSV_DROP_ROWS_NAME,
     newText: newCsvText,
-    classifications: hadClassifications
-      ? { previous: previousClassificationsText, next: nextClassificationsText }
+    classifications: shifted.had
+      ? { previous: shifted.previousText, next: shifted.nextText }
       : undefined,
   });
   return {
@@ -453,11 +394,98 @@ export async function csvDropRowsExec(
     headers: reparsed.headers,
     changes: {
       droppedRows: sortedDrops,
-      droppedClassifications,
-      shiftedClassifications,
+      droppedClassifications: shifted.dropped,
+      shiftedClassifications: shifted.shifted,
       noop: false,
     },
   };
+}
+
+function validateRowIndices(rowIndices: readonly number[], totalRows: number): void {
+  const negatives = rowIndices.filter((i) => i < 0);
+  const overflows = rowIndices.filter((i) => i >= totalRows);
+  if (negatives.length === 0 && overflows.length === 0) return;
+  const maxRowIndex = totalRows - 1;
+  const parts: string[] = [];
+  if (overflows.length > 0)
+    parts.push(`[${overflows.join(',')}] exceed maxRowIndex=${maxRowIndex}`);
+  if (negatives.length > 0) parts.push(`[${negatives.join(',')}] are negative`);
+  throw new McpFsError(
+    invalidInput({
+      hint: `rowIndices out of range: ${parts.join('; ')}`,
+      details: {
+        negativeIndices: negatives,
+        outOfRangeIndices: overflows,
+        maxRowIndex,
+      },
+    }),
+  );
+}
+
+function buildShiftMap(totalRows: number, drops: ReadonlySet<number>): Map<number, number | null> {
+  const shiftMap = new Map<number, number | null>();
+  let dropped = 0;
+  for (let i = 0; i < totalRows; i++) {
+    if (drops.has(i)) {
+      shiftMap.set(i, null);
+      dropped++;
+    } else {
+      shiftMap.set(i, i - dropped);
+    }
+  }
+  return shiftMap;
+}
+
+interface ShiftedClassifications {
+  had: boolean;
+  previousText: string | null;
+  nextText: string;
+  dropped: number;
+  shifted: number;
+}
+
+async function shiftClassifications(
+  deps: CsvHealDeps,
+  path: string,
+  shiftMap: ReadonlyMap<number, number | null>,
+): Promise<ShiftedClassifications> {
+  const had = await deps.fs.exists(path);
+  if (!had) {
+    return { had: false, previousText: null, nextText: '', dropped: 0, shifted: 0 };
+  }
+  const previousText = await deps.fs.read(path);
+  const surviving: Classification[] = [];
+  let dropped = 0;
+  let shifted = 0;
+  for (const line of previousText.split('\n')) {
+    const entry = parseClassificationLine(line);
+    if (entry === null) continue;
+    const mapped = shiftMap.get(entry.rowIndex);
+    if (mapped === undefined) continue;
+    if (mapped === null) {
+      dropped++;
+      continue;
+    }
+    if (mapped !== entry.rowIndex) shifted++;
+    surviving.push({ ...entry, rowIndex: mapped });
+  }
+  surviving.sort((a, b) => a.rowIndex - b.rowIndex);
+  const nextText =
+    surviving.map((c) => JSON.stringify(c)).join('\n') + (surviving.length > 0 ? '\n' : '');
+  return { had: true, previousText, nextText, dropped, shifted };
+}
+
+function parseClassificationLine(line: string): Classification | null {
+  const trimmed = line.trim();
+  if (trimmed.length === 0) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+  const safe = ClassificationSchema.safeParse(raw);
+  return safe.success ? safe.data : null;
 }
 
 // ─── csv_set_cells ────────────────────────────────────────────────────────
@@ -540,7 +568,53 @@ export async function csvDropColumnsExec(
   input: { slug: string; columnIndices: number[] },
 ): Promise<CsvHealResult> {
   const ctx = await loadHealContext(deps, input.slug);
-  const raw = Papa.parse<string[]>(ctx.text, { header: false, skipEmptyLines: 'greedy' });
+  const { rows, delimiter } = parseRawCsv(ctx.text, input.slug);
+
+  const maxWidth = rows.reduce((m, r) => Math.max(m, r.length), 0);
+  const dropSet = new Set(input.columnIndices);
+  const sortedDrops = [...dropSet].sort((a, b) => a - b);
+  validateColumnIndices(sortedDrops, maxWidth);
+
+  const droppedHeaderNames = (rows[0] ?? [])
+    .filter((_, i) => dropSet.has(i))
+    .filter((h) => typeof h === 'string' && h.length > 0);
+  const mappingPath = `${ctx.workdir}/mapping.json`;
+  const mappingAffectedHeaders = await detectMappingConflict(
+    deps.fs,
+    mappingPath,
+    droppedHeaderNames,
+  );
+  const trimmedRows = rows.map((r) => r.filter((_, i) => !dropSet.has(i)));
+  const newText = trailingNewline(Papa.unparse(trimmedRows, { delimiter, newline: '\n' }));
+  const reparsed = await finaliseHeal({
+    deps,
+    ctx,
+    toolName: CSV_DROP_COLUMNS_NAME,
+    newText,
+  });
+  const mappingInvalidated = await invalidateMappingIfAffected(
+    deps,
+    input.slug,
+    mappingPath,
+    mappingAffectedHeaders,
+  );
+  return {
+    ok: true,
+    slug: input.slug,
+    rowCount: reparsed.rows.length,
+    headers: reparsed.headers,
+    changes: {
+      droppedColumns: sortedDrops,
+      columnsBefore: maxWidth,
+      columnsAfter: maxWidth - sortedDrops.length,
+      mappingInvalidated,
+      mappingHeadersAffected: mappingAffectedHeaders,
+    },
+  };
+}
+
+function parseRawCsv(text: string, slug: string): { rows: string[][]; delimiter: CsvDelimiter } {
+  const raw = Papa.parse<string[]>(text, { header: false, skipEmptyLines: 'greedy' });
   if (raw.errors.length > 0) {
     const first = raw.errors[0]!;
     const rowIdx = typeof first.row === 'number' ? first.row : -1;
@@ -560,77 +634,51 @@ export async function csvDropColumnsExec(
     throw new McpFsError(
       csvParseFailed({
         hint: 'source.csv has no parseable rows',
-        details: { slug: input.slug },
-      }),
-    );
-  }
-  const maxWidth = rows.reduce((m, r) => Math.max(m, r.length), 0);
-  const dropSet = new Set(input.columnIndices);
-  const sortedDrops = [...dropSet].sort((a, b) => a - b);
-  const outOfRange = sortedDrops.filter((i) => i >= maxWidth);
-  if (outOfRange.length > 0) {
-    const maxColumnIndex = maxWidth - 1;
-    throw new McpFsError(
-      invalidInput({
-        hint: `columnIndices out of range: [${outOfRange.join(',')}] exceed maxColumnIndex=${maxColumnIndex}`,
-        details: { outOfRangeIndices: outOfRange, maxColumnIndex },
+        details: { slug },
       }),
     );
   }
   const detected = (raw.meta.delimiter ?? ',') as string;
-  const usedDelimiter: CsvDelimiter =
+  const delimiter: CsvDelimiter =
     detected === ',' || detected === ';' || detected === '\t' || detected === '|'
       ? (detected as CsvDelimiter)
       : ',';
-  const droppedHeaderNames = (rows[0] ?? [])
-    .filter((_, i) => dropSet.has(i))
-    .filter((h) => typeof h === 'string' && h.length > 0);
-  const mappingPath = `${ctx.workdir}/mapping.json`;
-  const mappingAffectedHeaders = await detectMappingConflict(
+  return { rows, delimiter };
+}
+
+function validateColumnIndices(sortedDrops: readonly number[], maxWidth: number): void {
+  const outOfRange = sortedDrops.filter((i) => i >= maxWidth);
+  if (outOfRange.length === 0) return;
+  const maxColumnIndex = maxWidth - 1;
+  throw new McpFsError(
+    invalidInput({
+      hint: `columnIndices out of range: [${outOfRange.join(',')}] exceed maxColumnIndex=${maxColumnIndex}`,
+      details: { outOfRangeIndices: outOfRange, maxColumnIndex },
+    }),
+  );
+}
+
+async function invalidateMappingIfAffected(
+  deps: CsvHealDeps,
+  slug: string,
+  mappingPath: string,
+  affectedHeaders: readonly string[],
+): Promise<boolean> {
+  if (affectedHeaders.length === 0) return false;
+  await deps.fs.remove(mappingPath).catch(() => undefined);
+  const now = (deps.clock ?? defaultHealClock)();
+  await writeState(
     deps.fs,
-    mappingPath,
-    droppedHeaderNames,
+    slug,
+    { phase: 'inspect', note: 'csv_drop_columns invalidated mapping' },
+    now,
   );
-  const trimmedRows = rows.map((r) => r.filter((_, i) => !dropSet.has(i)));
-  const newText = trailingNewline(
-    Papa.unparse(trimmedRows, { delimiter: usedDelimiter, newline: '\n' }),
-  );
-  const reparsed = await finaliseHeal({
-    deps,
-    ctx,
-    toolName: CSV_DROP_COLUMNS_NAME,
-    newText,
+  await appendDecision(deps.fs, slug, {
+    phase: 'inspect',
+    message: `heal-regressed: mapping invalidated, headers=${affectedHeaders.join(',')}`,
+    now,
   });
-  let mappingInvalidated = false;
-  if (mappingAffectedHeaders.length > 0) {
-    await deps.fs.remove(mappingPath).catch(() => undefined);
-    const now = (deps.clock ?? (() => new Date()))();
-    await writeState(
-      deps.fs,
-      input.slug,
-      { phase: 'inspect', note: 'csv_drop_columns invalidated mapping' },
-      now,
-    );
-    await appendDecision(deps.fs, input.slug, {
-      phase: 'inspect',
-      message: `heal-regressed: mapping invalidated, headers=${mappingAffectedHeaders.join(',')}`,
-      now,
-    });
-    mappingInvalidated = true;
-  }
-  return {
-    ok: true,
-    slug: input.slug,
-    rowCount: reparsed.rows.length,
-    headers: reparsed.headers,
-    changes: {
-      droppedColumns: sortedDrops,
-      columnsBefore: maxWidth,
-      columnsAfter: maxWidth - sortedDrops.length,
-      mappingInvalidated,
-      mappingHeadersAffected: mappingAffectedHeaders,
-    },
-  };
+  return true;
 }
 
 async function detectMappingConflict(
@@ -706,30 +754,7 @@ function makeRegister<I>(
     const handler = async (input: unknown): Promise<unknown> => {
       const typed = parseWith(schema, input, name);
       const slug = (typed as { slug: string }).slug;
-      return withMcpLog(
-        deps.mcpLog,
-        name,
-        async () => {
-          let phaseAtEntry: ImportPhase | undefined;
-          try {
-            phaseAtEntry = (await readState(deps.fs, slug).catch(() => undefined))?.phase;
-          } catch {
-            // best-effort
-          }
-          try {
-            const result = await exec(deps, typed);
-            return {
-              content: [{ type: 'text', text: JSON.stringify(result) }],
-              structuredContent: result,
-            };
-          } catch (error) {
-            const now = (deps.clock ?? (() => new Date()))();
-            await recordDecisionFromError(deps.fs, slug, phaseAtEntry ?? 'init', error, now);
-            throw error;
-          }
-        },
-        { slug },
-      );
+      return withMcpLog(deps.mcpLog, name, () => executeHealOp(deps, slug, typed, exec), { slug });
     };
     server.registerTool(
       name,
@@ -742,6 +767,40 @@ function makeRegister<I>(
       handler as (...args: unknown[]) => unknown,
     );
   };
+}
+
+const defaultHealClock = (): Date => new Date();
+
+async function readPhaseSafely(deps: CsvHealDeps, slug: string): Promise<ImportPhase | undefined> {
+  try {
+    const state = await readState(deps.fs, slug);
+    return state?.phase;
+  } catch {
+    return undefined;
+  }
+}
+
+async function executeHealOp<I>(
+  deps: CsvHealDeps,
+  slug: string,
+  typed: I,
+  exec: (deps: CsvHealDeps, input: I) => Promise<CsvHealResult>,
+): Promise<{
+  content: Array<{ type: 'text'; text: string }>;
+  structuredContent: CsvHealResult;
+}> {
+  const phaseAtEntry = await readPhaseSafely(deps, slug);
+  try {
+    const result = await exec(deps, typed);
+    return {
+      content: [{ type: 'text', text: JSON.stringify(result) }],
+      structuredContent: result,
+    };
+  } catch (error) {
+    const now = (deps.clock ?? defaultHealClock)();
+    await recordDecisionFromError(deps.fs, slug, phaseAtEntry ?? 'init', error, now);
+    throw error;
+  }
 }
 
 export const registerCsvNormalizeEncodingTool = makeRegister(

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { format as formatDate, parse as parseDate } from 'date-fns';
 import type { FileAdapterLike } from '@/adapters/vaultFileSink';
 import { parseCsvLenient } from '@/csv/parseLenient';
+import { extractAmount, reformatDate, resolveOptionalField } from '@/import/applyMapping';
 import {
   csvParseFailed,
   invalidInput,
@@ -291,51 +291,20 @@ function applyMapping(
   classifications: ReadonlyMap<number, Classification>,
 ): Record<string, string> {
   const fields = mapping.csvFields;
-  let dateRaw = (raw[fields.date] ?? '').trim();
-  const descriptionRaw = (raw[fields.description] ?? '').trim();
-  let amountRaw = '';
-  if (mapping.amountSign === 'split-credit-debit' && mapping.splitCredit) {
-    const credit = (raw[mapping.splitCredit.credit] ?? '').trim();
-    const debit = (raw[mapping.splitCredit.debit] ?? '').trim();
-    if (credit.length > 0) amountRaw = credit;
-    else if (debit.length > 0) amountRaw = `-${debit.replace(/^-/, '')}`;
-  } else {
-    const ax = (raw[fields.amount ?? ''] ?? '').trim();
-    if (mapping.amountSign === 'invert' && ax.length > 0) {
-      amountRaw = ax.startsWith('-') ? ax.slice(1) : `-${ax}`;
-    } else {
-      amountRaw = ax;
-    }
-  }
-  const currency =
-    fields.currency !== undefined && fields.currency.length > 0
-      ? (raw[fields.currency] ?? '').trim()
-      : (mapping.defaultCurrency ?? '').toUpperCase();
-  const account =
-    fields.account !== undefined && fields.account.length > 0
-      ? (raw[fields.account] ?? '').trim()
-      : (mapping.defaultAccount ?? '').trim();
-  let category =
-    fields.category !== undefined && fields.category.length > 0
-      ? (raw[fields.category] ?? '').trim()
-      : '';
   const cls = classifications.get(rowIndex);
-  if (cls) category = cls.category;
-
-  if (dateRaw.length > 0 && mapping.dateFormat !== 'yyyy-MM-dd') {
-    const parsed = parseDate(dateRaw, mapping.dateFormat, new Date(2000, 0, 1));
-    if (!Number.isNaN(parsed.getTime())) {
-      dateRaw = formatDate(parsed, 'yyyy-MM-dd');
-    }
-  }
-
+  const date = reformatDate((raw[fields.date] ?? '').trim(), mapping.dateFormat);
+  const dateValue = date.ok ? date.value : (raw[fields.date] ?? '').trim();
   return {
-    date: dateRaw,
-    amount: amountRaw,
-    currency,
-    category,
-    description: descriptionRaw,
-    account,
+    date: dateValue,
+    amount: extractAmount(raw, mapping),
+    currency: resolveOptionalField(
+      raw,
+      fields.currency,
+      (mapping.defaultCurrency ?? '').toUpperCase(),
+    ),
+    category: cls ? cls.category : resolveOptionalField(raw, fields.category, ''),
+    description: (raw[fields.description] ?? '').trim(),
+    account: resolveOptionalField(raw, fields.account, (mapping.defaultAccount ?? '').trim()),
     transaction_id: (raw[fields.transaction_id ?? ''] ?? '').trim(),
     transfer_id: (raw[fields.transfer_id ?? ''] ?? '').trim(),
   };

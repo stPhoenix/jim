@@ -83,21 +83,7 @@ export async function importPreviewMappingExec(
   for (let i = 0; i < slice.length; i++) {
     const raw = slice[i]!;
     const remapped = applyMapping(raw, mapping, i, classifications);
-    const fieldErrors: PreviewFieldError[] = [];
-    if (remapped.mapError) {
-      fieldErrors.push({ field: remapped.mapError.field, reason: remapped.mapError.reason });
-    }
-    if (remapped.mapped) {
-      const result = csvRowSchema.safeParse(remapped.mapped);
-      if (!result.success) {
-        for (const issue of result.error.issues) {
-          fieldErrors.push({
-            field: issue.path.join('.') || '(row)',
-            reason: issue.message,
-          });
-        }
-      }
-    }
+    const fieldErrors = collectPreviewFieldErrors(remapped);
     if (fieldErrors.length === 0) valid++;
     else invalid++;
     preview.push({
@@ -115,6 +101,26 @@ export async function importPreviewMappingExec(
     preview,
     summary: { valid, invalid },
   };
+}
+
+function collectPreviewFieldErrors(remapped: {
+  mapped: Record<string, string> | null;
+  mapError: { field: string; reason: string } | null;
+}): PreviewFieldError[] {
+  const fieldErrors: PreviewFieldError[] = [];
+  if (remapped.mapError) {
+    fieldErrors.push({ field: remapped.mapError.field, reason: remapped.mapError.reason });
+  }
+  if (!remapped.mapped) return fieldErrors;
+  const result = csvRowSchema.safeParse(remapped.mapped);
+  if (result.success) return fieldErrors;
+  for (const issue of result.error.issues) {
+    fieldErrors.push({
+      field: issue.path.join('.') || '(row)',
+      reason: issue.message,
+    });
+  }
+  return fieldErrors;
 }
 
 function parseInput(input: unknown): { slug: string; limit?: number } {

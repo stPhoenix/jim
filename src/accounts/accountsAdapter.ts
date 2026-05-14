@@ -1,5 +1,6 @@
 import type { FinanceDb } from '@/db/financeDb';
 import type { Account, CreateAccountInput, ListAccountsOptions } from '@/accounts/types';
+import { randomId } from '@/util/randomId';
 
 export interface AccountsAdapterOptions {
   readonly db: FinanceDb;
@@ -85,8 +86,5 @@ export class AccountsAdapter {
 }
 
 function defaultIdGenerator(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `acct-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+  return randomId('acct');
 }

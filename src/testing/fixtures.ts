@@ -140,8 +140,8 @@ export function createCashflowBuckets(
     const m = startMonth + i;
     const y = startYear + Math.floor((m - 1) / 12);
     const month = ((m - 1) % 12) + 1;
-    const income = 4000 + Math.round(Math.random() * 500);
-    const expense = 2300 + Math.round(Math.random() * 600);
+    const income = 4000 + Math.round(Math.random() * 500); // NOSONAR — non-shipped Storybook fixture variance
+    const expense = 2300 + Math.round(Math.random() * 600); // NOSONAR — non-shipped Storybook fixture variance
     buckets.push({
       month: `${y}-${String(month).padStart(2, '0')}`,
       income,

@@ -43,6 +43,7 @@ import { shapeTransferRows, type TransferRow } from '@/transfers/transferRows';
 import { TransfersSection } from '@/ui/widgets/TransfersSection';
 import { TransferPairPromptModal } from '@/ui/modals/TransferPairPromptModal';
 import { TransferPairEditModal } from '@/ui/modals/TransferPairEditModal';
+import type { TransferPairEditValues } from '@/ui/modals/TransferPairEditForm';
 
 export interface FinanceViewBodyProps {
   readonly db: FinanceDb;
@@ -224,10 +225,12 @@ export function FinanceViewBody({
         transferHalvesById.set(tid, status.halves);
       }
 
-      const allCategories = Array.from(new Set(allTxns.map((t) => t.category))).sort();
+      const allCategories = Array.from(new Set(allTxns.map((t) => t.category))).sort((a, b) =>
+        a.localeCompare(b),
+      );
       const allCurrencies = Array.from(
         new Set([mainCurrency, ...allTxns.map((t) => t.original_currency)]),
-      ).sort();
+      ).sort((a, b) => a.localeCompare(b));
 
       if (cancelled) return;
       setSnapshot({
@@ -370,21 +373,7 @@ export function FinanceViewBody({
           halves: halves as readonly [Transaction, Transaction],
           accountNameById,
           onSave: async (values) => {
-            db.transaction(() => {
-              for (const half of halves) {
-                const sign = half.original_amount < 0 ? -1 : 1;
-                adapters.txns.update(half.id, {
-                  date: values.date,
-                  description: values.description,
-                  category: values.category,
-                });
-                db.run('UPDATE transactions SET original_amount = ?, updated_at = ? WHERE id = ?', [
-                  sign * Math.abs(values.amount),
-                  new Date().toISOString(),
-                  half.id,
-                ]);
-              }
-            });
+            applyTxnPairEdit(db, adapters.txns, halves, values);
             refresh();
           },
         }).open();
@@ -505,4 +494,28 @@ export function FinanceViewBody({
       }}
     />
   );
+}
+
+function applyTxnPairEdit(
+  db: FinanceDb,
+  txns: TransactionsAdapter,
+  halves: readonly Transaction[],
+  values: TransferPairEditValues,
+): void {
+  db.transaction(() => {
+    const now = new Date().toISOString();
+    for (const half of halves) {
+      const sign = half.original_amount < 0 ? -1 : 1;
+      txns.update(half.id, {
+        date: values.date,
+        description: values.description,
+        category: values.category,
+      });
+      db.run('UPDATE transactions SET original_amount = ?, updated_at = ? WHERE id = ?', [
+        sign * Math.abs(values.amount),
+        now,
+        half.id,
+      ]);
+    }
+  });
 }

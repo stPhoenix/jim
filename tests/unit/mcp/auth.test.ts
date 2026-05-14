@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateToken, isValidToken, maskToken } from '@/mcp/auth';
 
 describe('mcp.auth', () => {
@@ -26,5 +26,25 @@ describe('mcp.auth', () => {
     const masked = maskToken('550e8400-e29b-41d4-a716-446655440000');
     expect(masked).toMatch(/^•+$/);
     expect(masked.length).toBe(32);
+  });
+
+  describe('fallback path', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('uses crypto.getRandomValues when randomUUID missing', () => {
+      const realCrypto = (globalThis as { crypto?: Crypto }).crypto!;
+      vi.stubGlobal('crypto', {
+        getRandomValues: realCrypto.getRandomValues.bind(realCrypto),
+      });
+      const t = generateToken();
+      expect(isValidToken(t)).toBe(true);
+    });
+
+    it('throws when no secure RNG is available', () => {
+      vi.stubGlobal('crypto', {});
+      expect(() => generateToken()).toThrow(/Secure RNG unavailable/);
+    });
   });
 });

@@ -57,7 +57,7 @@ src/transactions/        Transactions adapter + types + computeTxnId hashing.
 src/transfers/           Transfer-pair classification, edit ops, row shaping.
 src/types/               Cross-cutting type aliases (e.g. Result).
 src/ui/                  React UI; mounted by FinanceView/Modal hosts. Subtree below.
-src/util/                Generic helpers (debounce, fuzzy string matcher).
+src/util/                Generic helpers (debounce, fuzzy string matcher, secure random id).
 ```
 
 ## src/ui/

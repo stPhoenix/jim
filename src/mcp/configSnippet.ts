@@ -13,7 +13,7 @@ export function vaultSlugForSnippet(vaultName: string): string {
   const slug = trimmed
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-+|-+$/g, ''); // NOSONAR — anchored alternation, no overlap, O(n)
   return slug.length === 0 ? 'jim-default' : `jim-${slug}`;
 }
 

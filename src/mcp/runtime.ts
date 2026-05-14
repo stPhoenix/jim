@@ -84,44 +84,55 @@ export class McpRuntime {
 
   async setEnabled(next: boolean): Promise<void> {
     if (next === this.settings.enabled) return;
-    if (next) {
-      const mode: McpPortMode = this.settings.port === null ? 'random' : 'override';
-      const port = this.settings.port ?? generatePort();
-      const token = this.settings.token ?? generateToken();
-      this.settings = { enabled: true, port, token };
-      this.status = { kind: 'enabling' };
-      await this.opts.persist(this.settings);
-      this.opts.logger?.info('mcp.settings.enabled', { port });
-      this.emit();
-      if (this.opts.lifecycle) {
-        const result = await this.opts.lifecycle.onEnable({ requestedPort: port, token, mode });
-        if (result.kind === 'ok') {
-          if (result.port !== port) {
-            this.settings = { ...this.settings, port: result.port };
-            await this.opts.persist(this.settings);
-          }
-          this.status = { kind: 'running', port: result.port };
-        } else {
-          this.status = { kind: 'error', message: result.message };
-        }
-        this.emit();
+    if (next) await this.enable();
+    else await this.disable();
+  }
+
+  private async enable(): Promise<void> {
+    const mode: McpPortMode = this.settings.port === null ? 'random' : 'override';
+    const port = this.settings.port ?? generatePort();
+    const token = this.settings.token ?? generateToken();
+    this.settings = { enabled: true, port, token };
+    this.status = { kind: 'enabling' };
+    await this.opts.persist(this.settings);
+    this.opts.logger?.info('mcp.settings.enabled', { port });
+    this.emit();
+    if (!this.opts.lifecycle) return;
+    const result = await this.opts.lifecycle.onEnable({ requestedPort: port, token, mode });
+    await this.applyLifecycleResult(result, port);
+    this.emit();
+  }
+
+  private async applyLifecycleResult(
+    result: McpLifecycleStartResult,
+    requestedPort: number,
+  ): Promise<void> {
+    if (result.kind === 'ok') {
+      if (result.port !== requestedPort) {
+        this.settings = { ...this.settings, port: result.port };
+        await this.opts.persist(this.settings);
       }
+      this.status = { kind: 'running', port: result.port };
     } else {
-      this.settings = { ...this.settings, enabled: false };
-      this.status = { kind: 'stopping' };
-      this.emit();
-      if (this.opts.lifecycle) {
-        try {
-          await this.opts.lifecycle.onDisable();
-        } catch (error) {
-          this.opts.logger?.error('mcp.disable.fail', { error: String(error) });
-        }
-      }
-      await this.opts.persist(this.settings);
-      this.opts.logger?.info('mcp.settings.disabled', {});
-      this.status = STATUS_STOPPED;
-      this.emit();
+      this.status = { kind: 'error', message: result.message };
     }
+  }
+
+  private async disable(): Promise<void> {
+    this.settings = { ...this.settings, enabled: false };
+    this.status = { kind: 'stopping' };
+    this.emit();
+    if (this.opts.lifecycle) {
+      try {
+        await this.opts.lifecycle.onDisable();
+      } catch (error) {
+        this.opts.logger?.error('mcp.disable.fail', { error: String(error) });
+      }
+    }
+    await this.opts.persist(this.settings);
+    this.opts.logger?.info('mcp.settings.disabled', {});
+    this.status = STATUS_STOPPED;
+    this.emit();
   }
 
   async setPort(port: number | null): Promise<void> {

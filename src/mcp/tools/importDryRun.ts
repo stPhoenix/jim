@@ -108,6 +108,56 @@ async function runDryRun(
   const rawRows = parseSourceCsv(csvText);
   const remapped = rawRows.map((raw, idx) => applyMapping(raw, mapping, idx, classifications));
 
+  const { invalidRows, validated } = partitionValidated(remapped);
+
+  const dedup = await deps.buildDedupIndex();
+  const existingCategories = new Set<string>(await deps.categoriesExisting());
+  const dedupScan = scanDedupAndAccounts(validated, dedup);
+  const newCategoriesSet = collectNewCategories(validated, classifications, existingCategories);
+
+  const fxReachable = await deps.fxReachable();
+  const { fxBackfill, warnings } = await buildFxBackfillReport(
+    deps,
+    dedupScan.dateCurrencyByCurrency,
+    fxReachable,
+  );
+
+  const report: DryRunReport = {
+    slug: input.slug,
+    totalRows: rawRows.length,
+    validRows: validated.length,
+    invalidRows,
+    dupRows: dedupScan.dupRows,
+    newCategories: Array.from(newCategoriesSet).sort((a, b) => a.localeCompare(b)),
+    newAccounts: Array.from(dedupScan.newAccountsSet).sort((a, b) => a.localeCompare(b)),
+    fxBackfill,
+    warnings,
+  };
+
+  await writeStructured({
+    fs: deps.fs,
+    workdirVaultRel: workdir,
+    filename: 'dryrun-report.json',
+    data: report,
+  });
+  const now = clock();
+  await writeState(deps.fs, input.slug, { phase: 'dryrun' }, now);
+  const fxStatus = summariseFxStatus(report.fxBackfill);
+  await appendDecision(deps.fs, input.slug, {
+    phase: 'dryrun',
+    message: `done: total=${report.totalRows}, valid=${report.validRows}, invalid=${report.invalidRows.length}, dup=${report.dupRows.length}, newAccounts=${report.newAccounts.length}, fx=${fxStatus}`,
+    now,
+  });
+  return report;
+}
+
+function partitionValidated(
+  remapped: ReadonlyArray<{
+    rowIndex: number;
+    mapped: Record<string, string> | null;
+    mapError: { field: string; reason: string } | null;
+  }>,
+): { invalidRows: DryRunInvalidRow[]; validated: Array<{ rowIndex: number; row: CsvRow }> } {
   const invalidRows: DryRunInvalidRow[] = [];
   const validated: Array<{ rowIndex: number; row: CsvRow }> = [];
   for (const { rowIndex, mapped, mapError } of remapped) {
@@ -128,18 +178,23 @@ async function runDryRun(
     }
     validated.push({ rowIndex, row: result.data });
   }
+  return { invalidRows, validated };
+}
 
-  const dedup = await deps.buildDedupIndex();
-  const existingCategories = new Set<string>(await deps.categoriesExisting());
+interface DedupScanResult {
+  dupRows: DryRunDupRow[];
+  newAccountsSet: Set<string>;
+  dateCurrencyByCurrency: Map<string, Set<string>>;
+}
 
+function scanDedupAndAccounts(
+  validated: ReadonlyArray<{ rowIndex: number; row: CsvRow }>,
+  dedup: DryRunDedupIndex,
+): DedupScanResult {
   const dupRows: DryRunDupRow[] = [];
   const newAccountsSet = new Set<string>();
   const dateCurrencyByCurrency = new Map<string, Set<string>>();
-
   for (const { rowIndex, row } of validated) {
-    if (!existingCategories.has(row.category)) {
-      // category candidate; tracked separately below via newCategories
-    }
     const accountId = dedup.accountIdByName.get(row.account);
     if (accountId === undefined) {
       newAccountsSet.add(row.account);
@@ -163,23 +218,37 @@ async function runDryRun(
     }
     bucket.add(row.date);
   }
+  return { dupRows, newAccountsSet, dateCurrencyByCurrency };
+}
 
-  const newCategoriesSet = new Set<string>();
+function collectNewCategories(
+  validated: ReadonlyArray<{ row: CsvRow }>,
+  classifications: ReadonlyMap<number, Classification>,
+  existingCategories: ReadonlySet<string>,
+): Set<string> {
+  const out = new Set<string>();
   for (const c of classifications.values()) {
-    if (!existingCategories.has(c.category)) newCategoriesSet.add(c.category);
+    if (!existingCategories.has(c.category)) out.add(c.category);
   }
   for (const { row } of validated) {
-    if (!existingCategories.has(row.category)) newCategoriesSet.add(row.category);
+    if (!existingCategories.has(row.category)) out.add(row.category);
   }
+  return out;
+}
 
-  const fxReachable = await deps.fxReachable();
+async function buildFxBackfillReport(
+  deps: ImportDryRunDeps,
+  dateCurrencyByCurrency: ReadonlyMap<string, ReadonlySet<string>>,
+  fxReachable: boolean,
+): Promise<{ fxBackfill: FxBackfillEntry[]; warnings: string[] }> {
   const fxBackfill: FxBackfillEntry[] = [];
   const warnings: string[] = [];
-  for (const [currency, dates] of Array.from(dateCurrencyByCurrency.entries()).sort((a, b) =>
+  const sortedCurrencies = Array.from(dateCurrencyByCurrency.entries()).sort((a, b) =>
     a[0].localeCompare(b[0]),
-  )) {
+  );
+  for (const [currency, dates] of sortedCurrencies) {
     const missingDates: string[] = [];
-    for (const date of Array.from(dates).sort()) {
+    for (const date of Array.from(dates).sort((a, b) => a.localeCompare(b))) {
       if (!(await deps.fxRateExists(date, currency))) missingDates.push(date);
     }
     if (missingDates.length === 0) {
@@ -195,34 +264,7 @@ async function runDryRun(
   if (!fxReachable) {
     warnings.push('Frankfurter FX provider unreachable; commit will retry FX backfill.');
   }
-
-  const report: DryRunReport = {
-    slug: input.slug,
-    totalRows: rawRows.length,
-    validRows: validated.length,
-    invalidRows,
-    dupRows,
-    newCategories: Array.from(newCategoriesSet).sort(),
-    newAccounts: Array.from(newAccountsSet).sort(),
-    fxBackfill,
-    warnings,
-  };
-
-  await writeStructured({
-    fs: deps.fs,
-    workdirVaultRel: workdir,
-    filename: 'dryrun-report.json',
-    data: report,
-  });
-  const now = clock();
-  await writeState(deps.fs, input.slug, { phase: 'dryrun' }, now);
-  const fxStatus = summariseFxStatus(report.fxBackfill);
-  await appendDecision(deps.fs, input.slug, {
-    phase: 'dryrun',
-    message: `done: total=${report.totalRows}, valid=${report.validRows}, invalid=${report.invalidRows.length}, dup=${report.dupRows.length}, newAccounts=${report.newAccounts.length}, fx=${fxStatus}`,
-    now,
-  });
-  return report;
+  return { fxBackfill, warnings };
 }
 
 function summariseFxStatus(entries: readonly FxBackfillEntry[]): 'ok' | 'partial' | 'failed' {

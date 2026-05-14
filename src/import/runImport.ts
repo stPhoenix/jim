@@ -2,13 +2,14 @@ import type { Logger } from '@/logging/logger';
 import type { AccountsAdapter } from '@/accounts/accountsAdapter';
 import type { TransactionsAdapter } from '@/transactions/transactionsAdapter';
 import type { FinanceDb } from '@/db/financeDb';
+import type { Transaction } from '@/transactions/types';
 import { parseCsv } from '@/import/parseCsv';
 import { validateCsvRows } from '@/csv/validate';
 import { discoverAccounts } from '@/import/discoverAccounts';
-import { dedupRows } from '@/import/dedup';
+import { dedupRows, type DedupBuckets } from '@/import/dedup';
 import { classifyTransfers } from '@/transfers/classifyTransfers';
 import type { ConvertToMain } from '@/transfers/types';
-import type { ImportResult, ImportTransferError } from '@/import/types';
+import type { ImportResult, ImportTransferError, NormalizedRow } from '@/import/types';
 
 export interface RunImportOptions {
   readonly text: string;
@@ -48,123 +49,15 @@ export async function runImport(options: RunImportOptions): Promise<ImportResult
     const discovery = discoverAccounts(rows, accounts);
     const buckets = dedupRows(rows, discovery.nameToId, transactions);
 
-    const allCandidates = [
-      ...buckets.toInsert.map((n) => ({
-        id: n.precomputed_id,
-        date: n.raw.date,
-        original_amount: n.raw.amount,
-        original_currency: n.raw.currency,
-        description: n.raw.description,
-        category: n.raw.category,
-        account_id: n.account_id,
-        transaction_id: n.raw.transaction_id || null,
-        transfer_id: n.raw.transfer_id || null,
-        deleted_at: null,
-        created_at: '',
-        updated_at: '',
-      })),
-      ...transactions.list({ includeDeleted: false }),
-    ];
-    const transferIdsTouched = new Set<string>();
-    for (const r of buckets.toInsert) {
-      if (r.raw.transfer_id) transferIdsTouched.add(r.raw.transfer_id);
-    }
-    if (transferIdsTouched.size > 0) {
-      const touchedTxns = allCandidates.filter(
-        (t) => t.transfer_id !== null && transferIdsTouched.has(t.transfer_id),
-      );
-      const classified = await classifyTransfers(touchedTxns, convert);
-      const transferErrors: ImportTransferError[] = [];
-      let orphanCount = 0;
-      for (const [transferId, status] of classified) {
-        if (status.kind === 'invalid') {
-          for (const reason of status.reasons) {
-            transferErrors.push({ transfer_id: transferId, reason });
-          }
-        } else if (status.kind === 'orphan') {
-          orphanCount++;
-        }
-      }
-      if (transferErrors.length > 0) {
-        return {
-          ok: false as const,
-          stage: 'transfer-gate' as const,
-          transferErrors,
-        };
-      }
-      void orphanCount;
+    const transferErrors = await checkTransferGate(buckets, transactions, convert);
+    if (transferErrors.length > 0) {
+      return { ok: false as const, stage: 'transfer-gate' as const, transferErrors };
     }
 
-    let orphanCount = 0;
-    for (const item of buckets.toInsert) {
-      transactions.insert({
-        date: item.raw.date,
-        original_amount: item.raw.amount,
-        original_currency: item.raw.currency,
-        description: item.raw.description,
-        category: item.raw.category,
-        account_id: item.account_id,
-        transaction_id: item.raw.transaction_id || null,
-        transfer_id: item.raw.transfer_id || null,
-      });
-      if (item.raw.transfer_id) {
-        const isOrphan = !buckets.toInsert.some(
-          (other) =>
-            other !== item &&
-            other.raw.transfer_id === item.raw.transfer_id &&
-            other.account_id !== item.account_id,
-        );
-        if (isOrphan) orphanCount++;
-      }
-    }
-    let enrichedCount = 0;
-    for (const { existing, from } of buckets.toEnrich) {
-      const patch: Record<string, string | null> = {};
-      const incomingTxnId = from.raw.transaction_id.trim();
-      if (
-        (!existing.transaction_id || existing.transaction_id.length === 0) &&
-        incomingTxnId.length > 0
-      ) {
-        patch.transaction_id = incomingTxnId;
-      }
-      const incomingTransferId = from.raw.transfer_id.trim();
-      if (
-        (!existing.transfer_id || existing.transfer_id.length === 0) &&
-        incomingTransferId.length > 0
-      ) {
-        patch.transfer_id = incomingTransferId;
-      }
-      if (Object.keys(patch).length > 0) {
-        transactions.update(existing.id, patch);
-        enrichedCount++;
-      }
-    }
+    const orphanCount = insertNewRows(transactions, buckets.toInsert);
+    const enrichedCount = applyEnrichments(transactions, buckets.toEnrich);
+    const restoredCount = applyRestorations(transactions, buckets.toRestore);
 
-    let restoredCount = 0;
-    for (const { existing, from } of buckets.toRestore) {
-      transactions.restore(existing.id);
-      restoredCount++;
-      const patch: Record<string, string | null> = {};
-      const incomingTxnId = from.raw.transaction_id.trim();
-      if (
-        (!existing.transaction_id || existing.transaction_id.length === 0) &&
-        incomingTxnId.length > 0
-      ) {
-        patch.transaction_id = incomingTxnId;
-      }
-      const incomingTransferId = from.raw.transfer_id.trim();
-      if (
-        (!existing.transfer_id || existing.transfer_id.length === 0) &&
-        incomingTransferId.length > 0
-      ) {
-        patch.transfer_id = incomingTransferId;
-      }
-      if (Object.keys(patch).length > 0) {
-        transactions.update(existing.id, patch);
-      }
-    }
-
-    const fxPairs = collectDistinctFxPairs(buckets.toInsert);
     return {
       ok: true as const,
       summary: {
@@ -172,7 +65,7 @@ export async function runImport(options: RunImportOptions): Promise<ImportResult
         newAccounts: discovery.created.length,
         enrichedRows: enrichedCount,
         orphanTransfers: orphanCount,
-        fxBackfillPairs: fxPairs,
+        fxBackfillPairs: collectDistinctFxPairs(buckets.toInsert),
       },
     };
   });
@@ -203,4 +96,132 @@ function collectDistinctFxPairs(
     out.push({ date: r.raw.date, currency: r.raw.currency });
   }
   return out;
+}
+
+async function checkTransferGate(
+  buckets: DedupBuckets,
+  transactions: TransactionsAdapter,
+  convert: ConvertToMain,
+): Promise<ImportTransferError[]> {
+  const transferIdsTouched = new Set<string>();
+  for (const r of buckets.toInsert) {
+    if (r.raw.transfer_id) transferIdsTouched.add(r.raw.transfer_id);
+  }
+  if (transferIdsTouched.size === 0) return [];
+
+  const allCandidates = [
+    ...buckets.toInsert.map((n) => insertedCandidate(n)),
+    ...transactions.list({ includeDeleted: false }),
+  ];
+  const touchedTxns = allCandidates.filter(
+    (t) => t.transfer_id !== null && transferIdsTouched.has(t.transfer_id),
+  );
+  const classified = await classifyTransfers(touchedTxns, convert);
+  const transferErrors: ImportTransferError[] = [];
+  for (const [transferId, status] of classified) {
+    if (status.kind !== 'invalid') continue;
+    for (const reason of status.reasons) {
+      transferErrors.push({ transfer_id: transferId, reason });
+    }
+  }
+  return transferErrors;
+}
+
+function insertedCandidate(n: NormalizedRow): Transaction {
+  return {
+    id: n.precomputed_id,
+    date: n.raw.date,
+    original_amount: n.raw.amount,
+    original_currency: n.raw.currency,
+    description: n.raw.description,
+    category: n.raw.category,
+    account_id: n.account_id,
+    transaction_id: n.raw.transaction_id || null,
+    transfer_id: n.raw.transfer_id || null,
+    deleted_at: null,
+    created_at: '',
+    updated_at: '',
+  };
+}
+
+function insertNewRows(
+  transactions: TransactionsAdapter,
+  toInsert: readonly NormalizedRow[],
+): number {
+  let orphanCount = 0;
+  for (const item of toInsert) {
+    transactions.insert({
+      date: item.raw.date,
+      original_amount: item.raw.amount,
+      original_currency: item.raw.currency,
+      description: item.raw.description,
+      category: item.raw.category,
+      account_id: item.account_id,
+      transaction_id: item.raw.transaction_id || null,
+      transfer_id: item.raw.transfer_id || null,
+    });
+    if (item.raw.transfer_id && isOrphanWithin(toInsert, item)) {
+      orphanCount++;
+    }
+  }
+  return orphanCount;
+}
+
+function isOrphanWithin(toInsert: readonly NormalizedRow[], item: NormalizedRow): boolean {
+  return !toInsert.some(
+    (other) =>
+      other !== item &&
+      other.raw.transfer_id === item.raw.transfer_id &&
+      other.account_id !== item.account_id,
+  );
+}
+
+function buildIdsPatch(existing: Transaction, from: NormalizedRow): Record<string, string | null> {
+  const patch: Record<string, string | null> = {};
+  const incomingTxnId = from.raw.transaction_id.trim();
+  if (
+    (!existing.transaction_id || existing.transaction_id.length === 0) &&
+    incomingTxnId.length > 0
+  ) {
+    patch.transaction_id = incomingTxnId;
+  }
+  const incomingTransferId = from.raw.transfer_id.trim();
+  if (
+    (!existing.transfer_id || existing.transfer_id.length === 0) &&
+    incomingTransferId.length > 0
+  ) {
+    patch.transfer_id = incomingTransferId;
+  }
+  return patch;
+}
+
+function applyEnrichments(
+  transactions: TransactionsAdapter,
+  items: readonly { existing: Transaction; from: NormalizedRow }[],
+): number {
+  let count = 0;
+  for (const { existing, from } of items) {
+    const patch = buildIdsPatch(existing, from);
+    if (Object.keys(patch).length > 0) {
+      transactions.update(existing.id, patch);
+      count++;
+    }
+  }
+  return count;
+}
+
+function applyRestorations(
+  transactions: TransactionsAdapter,
+  items: readonly { existing: Transaction; from: NormalizedRow }[],
+): number {
+  let count = 0;
+  for (const { existing, from } of items) {
+    transactions.restore(existing.id);
+    count++;
+    const patch = buildIdsPatch(existing, from);
+    if (Object.keys(patch).length > 0) {
+      transactions.update(existing.id, patch);
+    }
+  }
+  return count;
 }

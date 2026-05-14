@@ -211,116 +211,33 @@ export class JimMcpServer implements McpLifecycle {
 
     const requestListener = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
       res.setHeader('Access-Control-Allow-Origin', 'null');
-      const url = req.url ?? '';
-      const pathname = url.split('?', 1)[0] ?? '';
-      if (pathname !== MCP_HTTP_PATH && !pathname.startsWith(`${MCP_HTTP_PATH}/`)) {
-        res.statusCode = 404;
-        res.end('Not Found');
+      if (!checkPathname(req, res)) return;
+      if (!this.checkAuth(req, res, token)) return;
+
+      const bodyResult = await readPostBody(req);
+      if (!bodyResult.ok) {
+        writeJsonError(res, 400, {
+          code: -32700,
+          message: 'parse-error',
+          data: { reason: bodyResult.reason },
+        });
         return;
       }
-      const authHeader = req.headers['authorization'];
-      const provided = Array.isArray(authHeader) ? authHeader[0] : authHeader;
-      if (!isAuthorized(provided ?? null, token)) {
-        const remote = req.socket.remoteAddress ?? 'unknown';
-        this.mcpLog.authFail({ remote });
-        res.statusCode = 401;
-        res.setHeader('Content-Type', 'application/json');
-        res.setHeader('WWW-Authenticate', 'Bearer realm="jim-mcp"');
-        res.end(
-          JSON.stringify({
-            jsonrpc: '2.0',
-            id: null,
-            error: authRequired(),
-          }),
-        );
-        return;
-      }
+      const body = bodyResult.body;
 
-      let body: unknown = undefined;
-      if (req.method === 'POST') {
-        try {
-          body = await readJsonBody(req);
-        } catch (error) {
-          res.statusCode = 400;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(
-            JSON.stringify({
-              jsonrpc: '2.0',
-              id: null,
-              error: { code: -32700, message: 'parse-error', data: { reason: String(error) } },
-            }),
-          );
-          return;
-        }
-      }
-
-      const sessionHeader = req.headers['mcp-session-id'];
-      const sessionId = Array.isArray(sessionHeader) ? sessionHeader[0] : sessionHeader;
-
-      let session: Session | undefined;
-      if (sessionId && sessions.has(sessionId)) {
-        session = sessions.get(sessionId);
-      } else if (!sessionId && req.method === 'POST' && isInitializePayload(body)) {
-        try {
-          session = await this.createSession(sessions);
-        } catch (error) {
-          this.opts.logger.error('mcp.session.create.fail', { error: String(error) });
-          res.statusCode = 500;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(
-            JSON.stringify({
-              jsonrpc: '2.0',
-              id: null,
-              error: {
-                code: -32603,
-                message: 'internal-error',
-                data: { reason: 'session-init-failed' },
-              },
-            }),
-          );
-          return;
-        }
-      } else {
-        res.statusCode = 400;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(
-          JSON.stringify({
-            jsonrpc: '2.0',
-            id: null,
-            error: {
-              code: -32000,
-              message: 'session-required',
-              data: { reason: 'no matching session; send an initialize request first' },
-            },
-          }),
-        );
-        return;
-      }
-
-      if (!session) {
-        res.statusCode = 500;
-        res.end();
-        return;
-      }
+      const session = await this.resolveSession(req, res, body, sessions);
+      if (session === null) return;
 
       try {
         await session.transport.handleRequest(req, res, body);
       } catch (error) {
         this.opts.logger.error('mcp.transport.error', { error: String(error) });
         if (!res.headersSent) {
-          res.statusCode = 500;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(
-            JSON.stringify({
-              jsonrpc: '2.0',
-              id: null,
-              error: {
-                code: -32603,
-                message: 'internal-error',
-                data: { reason: 'internal-error' },
-              },
-            }),
-          );
+          writeJsonError(res, 500, {
+            code: -32603,
+            message: 'internal-error',
+            data: { reason: 'internal-error' },
+          });
           return;
         }
         if (!res.writableEnded) res.end();
@@ -352,6 +269,56 @@ export class JimMcpServer implements McpLifecycle {
     this.active = { httpServer, port, sessions };
     this.mcpLog.serverStart({ port });
     return { kind: 'ok', port };
+  }
+
+  private checkAuth(req: IncomingMessage, res: ServerResponse, token: string): boolean {
+    const authHeader = req.headers['authorization'];
+    const provided = Array.isArray(authHeader) ? authHeader[0] : authHeader;
+    if (isAuthorized(provided ?? null, token)) return true;
+    const remote = req.socket.remoteAddress ?? 'unknown';
+    this.mcpLog.authFail({ remote });
+    res.statusCode = 401;
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('WWW-Authenticate', 'Bearer realm="jim-mcp"');
+    res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: authRequired() }));
+    return false;
+  }
+
+  private async resolveSession(
+    req: IncomingMessage,
+    res: ServerResponse,
+    body: unknown,
+    sessions: Map<string, Session>,
+  ): Promise<Session | null> {
+    const sessionHeader = req.headers['mcp-session-id'];
+    const sessionId = Array.isArray(sessionHeader) ? sessionHeader[0] : sessionHeader;
+
+    if (sessionId && sessions.has(sessionId)) {
+      const existing = sessions.get(sessionId);
+      if (existing) return existing;
+      res.statusCode = 500;
+      res.end();
+      return null;
+    }
+    if (!sessionId && req.method === 'POST' && isInitializePayload(body)) {
+      try {
+        return await this.createSession(sessions);
+      } catch (error) {
+        this.opts.logger.error('mcp.session.create.fail', { error: String(error) });
+        writeJsonError(res, 500, {
+          code: -32603,
+          message: 'internal-error',
+          data: { reason: 'session-init-failed' },
+        });
+        return null;
+      }
+    }
+    writeJsonError(res, 400, {
+      code: -32000,
+      message: 'session-required',
+      data: { reason: 'no matching session; send an initialize request first' },
+    });
+    return null;
   }
 
   private async createSession(sessions: Map<string, Session>): Promise<Session> {
@@ -408,6 +375,36 @@ export class JimMcpServer implements McpLifecycle {
       ? await this.opts.sdk.loadTransport()
       : ((await import('@modelcontextprotocol/sdk/server/streamableHttp.js')) as unknown as TransportModule);
     return this.transportCached;
+  }
+}
+
+function checkPathname(req: IncomingMessage, res: ServerResponse): boolean {
+  const url = req.url ?? '';
+  const pathname = url.split('?', 1)[0] ?? '';
+  if (pathname === MCP_HTTP_PATH || pathname.startsWith(`${MCP_HTTP_PATH}/`)) return true;
+  res.statusCode = 404;
+  res.end('Not Found');
+  return false;
+}
+
+function writeJsonError(
+  res: ServerResponse,
+  status: number,
+  error: { code: number; message: string; data?: unknown },
+): void {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error }));
+}
+
+async function readPostBody(
+  req: IncomingMessage,
+): Promise<{ ok: true; body: unknown } | { ok: false; reason: string }> {
+  if (req.method !== 'POST') return { ok: true, body: undefined };
+  try {
+    return { ok: true, body: await readJsonBody(req) };
+  } catch (error) {
+    return { ok: false, reason: String(error) };
   }
 }
 

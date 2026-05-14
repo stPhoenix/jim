@@ -58,47 +58,9 @@ export function parseCsvLenient(text: string, opts: LenientParseOptions = {}): L
   const detected = (raw.meta.delimiter ?? ',') as string;
   const delimiter = KNOWN_DELIMITERS.has(detected) ? (detected as LenientDelimiter) : ',';
 
-  let absorbedRowCount = 0;
-  let absorbedFieldsPerRow = 0;
-  const normalisedRows: string[][] = [];
-  for (let i = 0; i < dataRows.length; i++) {
-    const row = dataRows[i]!;
-    if (row.length === headerCount) {
-      normalisedRows.push(row);
-      continue;
-    }
-    if (row.length > headerCount) {
-      const extras = row.slice(headerCount);
-      if (extras.every((cell) => cell === '')) {
-        absorbedRowCount++;
-        absorbedFieldsPerRow = Math.max(absorbedFieldsPerRow, extras.length);
-        normalisedRows.push(row.slice(0, headerCount));
-        continue;
-      }
-      return failure(
-        {
-          message: `row ${i} has ${row.length} fields; header has ${headerCount}`,
-          type: 'FieldMismatch',
-          code: 'TooManyFields',
-          row: i,
-        },
-        i,
-        row,
-        headerCount,
-      );
-    }
-    return failure(
-      {
-        message: `row ${i} has ${row.length} fields; header has ${headerCount}`,
-        type: 'FieldMismatch',
-        code: 'TooFewFields',
-        row: i,
-      },
-      i,
-      row,
-      headerCount,
-    );
-  }
+  const normalised = normaliseDataRows(dataRows, headerCount);
+  if (!normalised.ok) return normalised.failure;
+  const { rows: normalisedRows, absorbedRowCount, absorbedFieldsPerRow } = normalised;
 
   if (hasDuplicate(headerRow)) {
     return {
@@ -132,6 +94,54 @@ export function parseCsvLenient(text: string, opts: LenientParseOptions = {}): L
     delimiter,
     warnings,
   };
+}
+
+type NormaliseResult =
+  | { ok: true; rows: string[][]; absorbedRowCount: number; absorbedFieldsPerRow: number }
+  | { ok: false; failure: LenientParseFailure };
+
+function normaliseDataRows(dataRows: readonly string[][], headerCount: number): NormaliseResult {
+  let absorbedRowCount = 0;
+  let absorbedFieldsPerRow = 0;
+  const rows: string[][] = [];
+  for (let i = 0; i < dataRows.length; i++) {
+    const row = dataRows[i]!;
+    if (row.length === headerCount) {
+      rows.push(row);
+      continue;
+    }
+    if (row.length > headerCount) {
+      const extras = row.slice(headerCount);
+      if (extras.every((cell) => cell === '')) {
+        absorbedRowCount++;
+        absorbedFieldsPerRow = Math.max(absorbedFieldsPerRow, extras.length);
+        rows.push(row.slice(0, headerCount));
+        continue;
+      }
+      return { ok: false, failure: mismatchFailure(i, row, headerCount, 'TooManyFields') };
+    }
+    return { ok: false, failure: mismatchFailure(i, row, headerCount, 'TooFewFields') };
+  }
+  return { ok: true, rows, absorbedRowCount, absorbedFieldsPerRow };
+}
+
+function mismatchFailure(
+  rowIndex: number,
+  row: readonly string[],
+  headerCount: number,
+  code: 'TooManyFields' | 'TooFewFields',
+): LenientParseFailure {
+  return failure(
+    {
+      message: `row ${rowIndex} has ${row.length} fields; header has ${headerCount}`,
+      type: 'FieldMismatch',
+      code,
+      row: rowIndex,
+    },
+    rowIndex,
+    row,
+    headerCount,
+  );
 }
 
 function pickStructuralError(errors: readonly ParseError[]): ParseError | null {

@@ -4,6 +4,7 @@ import type {
   OpeningBalanceInput,
   OpeningBalancePatch,
 } from '@/openingBalances/types';
+import { randomId } from '@/util/randomId';
 
 export interface OpeningBalancesAdapterOptions {
   readonly db: FinanceDb;
@@ -73,8 +74,5 @@ export class OpeningBalancesAdapter {
 }
 
 function defaultIdGenerator(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `ob-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+  return randomId('ob');
 }

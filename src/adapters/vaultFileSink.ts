@@ -39,7 +39,7 @@ export class VaultFileSink implements LogSink {
 
   constructor(options: VaultFileSinkOptions) {
     this.adapter = options.adapter;
-    this.dir = options.dir.replace(/\/+$/, '');
+    this.dir = options.dir.replace(/\/+$/, ''); // NOSONAR — anchored single quantifier, O(n)
     this.fileName = options.fileName ?? 'jim.log';
     this.maxBytes = options.maxBytes ?? 1_000_000;
     this.maxArchives = options.maxArchives ?? 5;

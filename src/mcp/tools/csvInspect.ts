@@ -300,7 +300,7 @@ function detectCurrencyHints(values: readonly string[]): string[] {
       if (CURRENCY_WHITELIST.has(m)) seen.add(m);
     }
   }
-  return Array.from(seen).sort();
+  return Array.from(seen).sort((a, b) => a.localeCompare(b));
 }
 
 type SuggestField = 'date' | 'description' | 'amount' | 'credit' | 'debit' | 'currency' | 'account';
@@ -433,18 +433,65 @@ export function suggestMapping(
   };
   const fields: Mutable<SuggestedMappingFields> = {};
 
-  const datePick = pickField('date', headers, perColumn, taken);
-  if (datePick) {
-    fields.date = datePick.header;
-    confidence.date = datePick.confidence;
-    taken.add(datePick.header);
+  assignField('date', fields, confidence, taken, pickField('date', headers, perColumn, taken));
+
+  const amountInfo = chooseAmountFields(headers, perColumn, taken, fields, confidence);
+
+  for (const key of ['description', 'currency', 'account'] as const) {
+    assignField(key, fields, confidence, taken, pickField(key, headers, perColumn, taken));
   }
 
+  const dateFormat = fields.date ? perColumn[fields.date]?.dateFormatCandidates[0] : undefined;
+  const defaultCurrency = pickDefaultCurrency(perColumn, fields.amount);
+
+  const suggestedMapping: Mutable<SuggestedMapping> = { csvFields: fields };
+  if (dateFormat !== undefined) suggestedMapping.dateFormat = dateFormat;
+  if (amountInfo.amountSign !== undefined) suggestedMapping.amountSign = amountInfo.amountSign;
+  if (amountInfo.splitCredit !== undefined) suggestedMapping.splitCredit = amountInfo.splitCredit;
+  if (defaultCurrency !== undefined) suggestedMapping.defaultCurrency = defaultCurrency;
+
+  const suggestedDrops = collectSuggestedDrops(headers, perColumn, taken);
+  const mappingReadiness = computeReadiness(confidence, amountInfo.amountSign, dateFormat);
+
+  return { suggestedMapping, suggestedDrops, mappingConfidence: confidence, mappingReadiness };
+}
+
+type AssignableField =
+  | 'date'
+  | 'description'
+  | 'amount'
+  | 'currency'
+  | 'account'
+  | 'credit'
+  | 'debit';
+
+function assignField(
+  key: AssignableField,
+  fields: Mutable<SuggestedMappingFields>,
+  confidence: Record<string, MappingFieldConfidence>,
+  taken: Set<string>,
+  pick: { header: string; confidence: MappingFieldConfidence } | null,
+): void {
+  if (!pick) return;
+  fields[key] = pick.header;
+  confidence[key] = pick.confidence;
+  taken.add(pick.header);
+}
+
+interface AmountChoice {
+  amountSign: SuggestedMapping['amountSign'];
+  splitCredit: { credit: string; debit: string } | undefined;
+}
+
+function chooseAmountFields(
+  headers: readonly string[],
+  perColumn: Readonly<Record<string, ColumnProfile>>,
+  taken: Set<string>,
+  fields: Mutable<SuggestedMappingFields>,
+  confidence: Record<string, MappingFieldConfidence>,
+): AmountChoice {
   const creditPick = pickField('credit', headers, perColumn, taken);
   const debitPick = pickField('debit', headers, perColumn, taken);
-  let amountPick: { header: string; confidence: MappingFieldConfidence } | null = null;
-  let splitCredit: { credit: string; debit: string } | undefined;
-  let amountSign: SuggestedMapping['amountSign'];
   const bothSplit =
     creditPick &&
     debitPick &&
@@ -453,77 +500,47 @@ export function suggestMapping(
     creditPick.confidence !== 'low' &&
     debitPick.confidence !== 'low';
   if (bothSplit) {
-    fields.credit = creditPick!.header;
-    fields.debit = debitPick!.header;
-    confidence.credit = creditPick!.confidence;
-    confidence.debit = debitPick!.confidence;
-    taken.add(creditPick!.header);
-    taken.add(debitPick!.header);
-    splitCredit = { credit: creditPick!.header, debit: debitPick!.header };
-    amountSign = 'split-credit-debit';
-  } else {
-    amountPick = pickField('amount', headers, perColumn, taken);
-    if (amountPick) {
-      fields.amount = amountPick.header;
-      confidence.amount = amountPick.confidence;
-      taken.add(amountPick.header);
-      const profile = perColumn[amountPick.header];
-      if (profile && (profile.numericSign === 'negative' || profile.numericSign === 'mixed')) {
-        amountSign = 'as-is';
-      } else if (profile && profile.numericSign === 'positive') {
-        amountSign = 'as-is';
-        if (confidence.amount === 'high') confidence.amount = 'medium';
-      }
-    }
+    assignField('credit', fields, confidence, taken, creditPick);
+    assignField('debit', fields, confidence, taken, debitPick);
+    return {
+      amountSign: 'split-credit-debit',
+      splitCredit: { credit: creditPick!.header, debit: debitPick!.header },
+    };
   }
-
-  const descPick = pickField('description', headers, perColumn, taken);
-  if (descPick) {
-    fields.description = descPick.header;
-    confidence.description = descPick.confidence;
-    taken.add(descPick.header);
+  const amountPick = pickField('amount', headers, perColumn, taken);
+  if (!amountPick) return { amountSign: undefined, splitCredit: undefined };
+  assignField('amount', fields, confidence, taken, amountPick);
+  const profile = perColumn[amountPick.header];
+  if (!profile) return { amountSign: undefined, splitCredit: undefined };
+  if (profile.numericSign === 'negative' || profile.numericSign === 'mixed') {
+    return { amountSign: 'as-is', splitCredit: undefined };
   }
-
-  const currencyPick = pickField('currency', headers, perColumn, taken);
-  if (currencyPick) {
-    fields.currency = currencyPick.header;
-    confidence.currency = currencyPick.confidence;
-    taken.add(currencyPick.header);
+  if (profile.numericSign === 'positive') {
+    if (confidence.amount === 'high') confidence.amount = 'medium';
+    return { amountSign: 'as-is', splitCredit: undefined };
   }
+  return { amountSign: undefined, splitCredit: undefined };
+}
 
-  const accountPick = pickField('account', headers, perColumn, taken);
-  if (accountPick) {
-    fields.account = accountPick.header;
-    confidence.account = accountPick.confidence;
-    taken.add(accountPick.header);
-  }
-
-  const dateFormat = fields.date ? perColumn[fields.date]?.dateFormatCandidates[0] : undefined;
-  const defaultCurrency = pickDefaultCurrency(perColumn, fields.amount);
-
-  const suggestedMapping: Mutable<SuggestedMapping> = { csvFields: fields };
-  if (dateFormat !== undefined) suggestedMapping.dateFormat = dateFormat;
-  if (amountSign !== undefined) suggestedMapping.amountSign = amountSign;
-  if (splitCredit !== undefined) suggestedMapping.splitCredit = splitCredit;
-  if (defaultCurrency !== undefined) suggestedMapping.defaultCurrency = defaultCurrency;
-
-  const suggestedDrops: SuggestedDrop[] = [];
+function collectSuggestedDrops(
+  headers: readonly string[],
+  perColumn: Readonly<Record<string, ColumnProfile>>,
+  taken: ReadonlySet<string>,
+): SuggestedDrop[] {
+  const out: SuggestedDrop[] = [];
   for (let i = 0; i < headers.length; i++) {
     const header = headers[i]!;
     const profile = perColumn[header];
     if (!profile) continue;
     if (profile.emptyRatio > SUGGESTED_DROP_EMPTY_RATIO && !taken.has(header)) {
-      suggestedDrops.push({
+      out.push({
         columnIndex: i,
         header,
         reason: `empty-ratio=${profile.emptyRatio.toFixed(2)}`,
       });
     }
   }
-
-  const mappingReadiness = computeReadiness(confidence, amountSign, dateFormat);
-
-  return { suggestedMapping, suggestedDrops, mappingConfidence: confidence, mappingReadiness };
+  return out;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
