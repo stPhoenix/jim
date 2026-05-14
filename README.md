@@ -13,13 +13,35 @@ telemetry. Desktop only.
   (ECB rates, no API key, weekend fallback to nearest prior weekday).
 - Charts: expense vs income pie, expense-by-category pie, income-by-category
   pie, composed bars + line cashflow. Themed against Obsidian CSS vars.
-- Accounts with opening balances and per-account colors.
+- Six selectable chart palettes (Cool Vivid, Forest & Steel, Pastel Plate,
+  Rainbow, Mono Ocean, Sunset) with income / expense / net role mapping.
+- Accounts with opening balances and per-account colors. Full account
+  management modal — create, archive, edit colors and opening balances.
+- Transaction edit modal with Zod-validated form for amount, category,
+  description, transfer pairing.
 - Transfer-pair classification (matched debit/credit rows treated as a single
-  transfer, excluded from income/expense totals).
+  transfer, excluded from income/expense totals) plus a transfer-pair prompt
+  for unmatched rows.
 - Soft-delete with retention sweep — restore within N days, then purge.
-- Settings panel: main currency, retention window, sample CSV download, manual
-  FX retry.
-- Plain Obsidian sidebar view; ribbon icon to open.
+  Sweep runs automatically on plugin load and can be triggered manually.
+- FX rate inspector modal — view cached rates, debug conversions, manually
+  retry failed backfills.
+- Notifications panel surfaces import / FX / retention events inside the view.
+- Settings panel: main currency, retention window, chart palette, sample CSV
+  download, manual FX retry, account management entry, FX inspector entry,
+  MCP server controls.
+- Sidebar view via the wallet ribbon icon. Command palette entries: **Jim —
+  Finance Dashboard** and **Import CSV**.
+- **Local MCP server** (Model Context Protocol over HTTP) for driving
+  CSV imports from an AI assistant (Claude Code, Claude Desktop, etc.). Off by
+  default; toggle from settings. Bearer-token auth, configurable port, copy-
+  pasteable client config snippet, regeneratable token. Bundled `jim-import-
+  csv` skill and phased prompt guide the assistant through inspect → heal →
+  map → classify → dry-run → commit, with workdir state persisted under
+  `jim/imports/<id>/` so runs resume across sessions.
+- Structured logging to `<vault>/.jim/logs/jim.log` (rotated 1 MB × 5) with
+  redaction at INFO+ — no amounts, descriptions, or account names leak above
+  debug level.
 
 ## Requirements
 
@@ -42,6 +64,52 @@ Manual install (until the plugin is on the Community Plugins registry):
 3. In Obsidian: Settings → Community plugins → Reload, then enable **Jim**.
    Click the wallet ribbon icon to open the Finance view.
 
+## MCP server (optional)
+
+Jim ships a local Model Context Protocol server so you can drive CSV imports
+from an MCP-compatible AI assistant. Useful when you want help normalising a
+messy bank export, classifying transactions, or resuming a multi-step import
+across sessions.
+
+Enable it from **Settings → Jim → MCP server**:
+
+1. Toggle the server on. Jim picks a free port and generates a bearer token.
+2. Copy the generated client config snippet — it contains the URL
+   (`http://127.0.0.1:<port>/mcp`) and the bearer header.
+3. Paste the snippet into your MCP client (Claude Code, Claude Desktop, etc.).
+4. In your assistant, ask it to import a CSV. The bundled `jim-import-csv`
+   skill walks it through the phased workflow (`inspect → heal → map →
+   classify → dry-run → commit`). Workdir state persists at
+   `<vault>/jim/imports/<id>/` so the assistant can resume after a restart.
+
+Security notes:
+
+- Bound to `127.0.0.1` only — never exposed on the network.
+- Bearer token required on every request; tokens can be regenerated (this
+  invalidates existing host configs).
+- Off by default. No data leaves your machine via this channel.
+
+### `jim-import-csv` skill
+
+The skill (`src/mcp/prompts/skills/import-csv/SKILL.md`) is the entry point for
+the AI assistant. Two ways to use it:
+
+- **Over MCP** — the server exposes it as the `import_csv_quickstart` prompt.
+  Any MCP client that lists prompts will pick it up automatically once
+  connected. The agent fetches the body, then calls `get_instructions({ name:
+  'import_phase_<n>' })` to pull each phase slice on demand.
+- **As a file** — `pnpm sync-skills` copies `SKILL.md` to
+  `release/skills/jim/import-csv/SKILL.md`. Drop that folder into your
+  agent's skill directory (e.g. `~/.claude/skills/jim/import-csv/` for Claude
+  Code) so the assistant can auto-trigger it on phrases like "import this CSV
+  into Jim".
+
+The skill itself does not orchestrate the import — it tells the agent which
+MCP tool to call first, how to fetch per-phase instructions, when to spawn
+batched classification subagents, and how to resume after a restart or healed
+regression. State (`state.md`, `decisions.md`) is server-owned; the only
+durable artefacts the agent writes are `plan.md` and `result.md`.
+
 ## Data location
 
 Everything lives inside your vault — nothing leaves the disk except FX-rate
@@ -56,9 +124,11 @@ lookups against `api.frankfurter.dev`.
 │       ├── jim.log
 │       └── jim.log.1 ... .5   rotated 1 MB × 5
 ├── jim/
-│   └── sample.csv          written on-demand from the settings panel
+│   ├── sample.csv          written on-demand from the settings panel
+│   └── imports/
+│       └── <id>/           MCP import workdirs: state.md, decisions.md, plan.md, classifications
 └── .obsidian/plugins/jim/
-    └── data.json           plugin settings (managed by Obsidian's plugin API)
+    └── data.json           plugin settings (managed by Obsidian's plugin API), incl. MCP port/token
 ```
 
 The source of truth is `db.sqlite`. To uninstall cleanly, disable the plugin
