@@ -140,11 +140,35 @@ export async function runImport(options: RunImportOptions): Promise<ImportResult
       }
     }
 
+    let restoredCount = 0;
+    for (const { existing, from } of buckets.toRestore) {
+      transactions.restore(existing.id);
+      restoredCount++;
+      const patch: Record<string, string | null> = {};
+      const incomingTxnId = from.raw.transaction_id.trim();
+      if (
+        (!existing.transaction_id || existing.transaction_id.length === 0) &&
+        incomingTxnId.length > 0
+      ) {
+        patch.transaction_id = incomingTxnId;
+      }
+      const incomingTransferId = from.raw.transfer_id.trim();
+      if (
+        (!existing.transfer_id || existing.transfer_id.length === 0) &&
+        incomingTransferId.length > 0
+      ) {
+        patch.transfer_id = incomingTransferId;
+      }
+      if (Object.keys(patch).length > 0) {
+        transactions.update(existing.id, patch);
+      }
+    }
+
     const fxPairs = collectDistinctFxPairs(buckets.toInsert);
     return {
       ok: true as const,
       summary: {
-        importedRows: buckets.toInsert.length,
+        importedRows: buckets.toInsert.length + restoredCount,
         newAccounts: discovery.created.length,
         enrichedRows: enrichedCount,
         orphanTransfers: orphanCount,

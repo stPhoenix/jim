@@ -11,7 +11,11 @@ const releaseDir = resolve(repoRoot, 'release', 'jim');
 const artefacts = ['main.js', 'manifest.json', 'styles.css', 'sql-wasm-browser.wasm'];
 
 function run(cmd, args) {
-  const r = spawnSync(cmd, args, { cwd: repoRoot, stdio: 'inherit', shell: process.platform === 'win32' });
+  const r = spawnSync(cmd, args, {
+    cwd: repoRoot,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
   if (r.status !== 0) {
     throw new Error(`${cmd} ${args.join(' ')} exited ${r.status}`);
   }
@@ -33,5 +37,9 @@ for (const file of artefacts) {
   copyFileSync(resolve(repoRoot, file), resolve(releaseDir, file));
 }
 
+run('node', ['.agent/scripts/sync-skills.mjs']);
+
 const manifest = JSON.parse(readFileSync(resolve(repoRoot, 'manifest.json'), 'utf8'));
-console.log(`[release] ${manifest.id} v${manifest.version} -> release/jim/`);
+console.log(
+  `[release] ${manifest.id} v${manifest.version} -> release/jim/ (plugin) + release/skills/ (agent skills)`,
+);

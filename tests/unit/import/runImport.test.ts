@@ -129,6 +129,32 @@ describe('runImport', () => {
     expect(stack.txns.list().length).toBe(2);
   });
 
+  it('re-import after soft-delete inserts fresh rows (dedup ignores soft-deleted)', async () => {
+    await runImport({
+      text: minimalCsv,
+      accounts: stack.accounts,
+      transactions: stack.txns,
+      db: stack.db,
+      logger,
+      convert: identityConvert,
+    });
+    for (const t of stack.txns.list()) stack.txns.softDelete(t.id);
+    expect(stack.txns.list().length).toBe(0);
+    expect(stack.txns.list({ includeDeleted: true }).length).toBe(2);
+
+    const second = await runImport({
+      text: minimalCsv,
+      accounts: stack.accounts,
+      transactions: stack.txns,
+      db: stack.db,
+      logger,
+      convert: identityConvert,
+    });
+    expect(second.ok).toBe(true);
+    if (second.ok) expect(second.summary.importedRows).toBe(2);
+    expect(stack.txns.list().length).toBe(2);
+  });
+
   it('AC4 — strong-key dedup wins when transaction_id matches even if description changed', async () => {
     const csv1 = `date,amount,currency,category,description,account,transaction_id,transfer_id
 2026-04-01,-12.99,USD,Subs,Old description,CC,sub-1,

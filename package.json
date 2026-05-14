@@ -9,6 +9,7 @@
     "build:css": "postcss src/styles.css -o styles.css",
     "build": "pnpm run build:css && pnpm run build:js",
     "release:bundle": "node .agent/scripts/release-bundle.mjs",
+    "sync-skills": "node .agent/scripts/sync-skills.mjs",
     "dev:js": "node esbuild.config.mjs",
     "dev:css": "postcss src/styles.css -o styles.css --watch",
     "typecheck": "tsc --noEmit",
@@ -21,6 +22,7 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.460.0",
     "papaparse": "^5.4.1",

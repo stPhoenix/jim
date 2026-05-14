@@ -1,0 +1,21 @@
+trans_date,memo,amount,curr,acct
+2026-01-02,Coffee shop,-4.50,EUR,Card
+2026-01-03,Salary deposit,3200.00,EUR,Bank
+2026-01-04,Grocery store,-78.30,EUR,Card
+2026-01-05,Pharmacy,-22.10,EUR,Card
+2026-01-06,Restaurant dinner,-45.00,EUR,Card
+2026-01-07,Online subscription,-9.99,USD,Card
+2026-01-08,Utility bill,-95.40,EUR,Bank
+2026-01-09,Transfer to savings,-500.00,EUR,Bank
+2026-01-09,Transfer from main,500.00,EUR,Savings
+2026-01-10,Bookstore,-29.95,USD,Card
+2026-01-11,Coffee shop,-3.80,EUR,Card
+2026-01-12,Gas station,-55.20,EUR,Card
+2026-01-13,Coffee shop,-4.50,EUR,Card
+2026-01-14,Cinema,-14.00,EUR,Card
+2026-01-15,Pharmacy,-18.75,EUR,Card
+2026-01-16,Internet bill,-39.99,EUR,Bank
+2026-01-17,Online shopping,-72.50,USD,Card
+2026-01-18,Restaurant lunch,-26.40,EUR,Card
+2026-01-19,Bonus payout,250.00,EUR,Bank
+2026-01-20,Streaming service,-12.99,USD,Card

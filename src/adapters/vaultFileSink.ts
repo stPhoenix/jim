@@ -1,5 +1,10 @@
 import type { LogSink } from '@/logging/types';
 
+export interface FileAdapterListing {
+  readonly files: readonly string[];
+  readonly folders: readonly string[];
+}
+
 export interface FileAdapterLike {
   exists(path: string): Promise<boolean>;
   mkdir(path: string): Promise<void>;
@@ -9,6 +14,10 @@ export interface FileAdapterLike {
   remove(path: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   stat(path: string): Promise<{ size: number } | null>;
+  list?(path: string): Promise<FileAdapterListing>;
+  rmdir?(path: string, recursive: boolean): Promise<void>;
+  readBinary?(path: string): Promise<ArrayBuffer>;
+  writeBinary?(path: string, data: ArrayBuffer): Promise<void>;
 }
 
 export interface VaultFileSinkOptions {

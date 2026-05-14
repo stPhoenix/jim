@@ -1,10 +1,24 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   CANVAS_PALETTE_IDS,
   CHART_PALETTES,
   type CanvasPaletteId,
   isCanvasPaletteId,
 } from '@/charts/colorPalette';
+import { MCPSection } from '@/ui/MCPSection';
+import type { McpSnapshot } from '@/mcp';
+
+export interface McpController {
+  readonly vaultName: string;
+  readonly getSnapshot: () => McpSnapshot;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly setEnabled: (next: boolean) => Promise<void>;
+  readonly setPort: (port: number | null) => Promise<void>;
+  readonly regenerateToken: () => Promise<void>;
+  readonly copy: (text: string) => Promise<void>;
+  readonly confirmRegenerate: () => Promise<boolean>;
+  readonly notify: (message: string, tone: 'info' | 'success' | 'error') => void;
+}
 
 export interface SettingsTabShellProps {
   readonly onDownloadSample: () => Promise<{ status: 'written' | 'aborted'; path: string }>;
@@ -21,6 +35,7 @@ export interface SettingsTabShellProps {
   readonly onChangeMainCurrency?: (currency: string) => void;
   readonly onChangeRetentionDays?: (days: number) => void;
   readonly onChangeChartPalette?: (id: CanvasPaletteId) => void;
+  readonly mcp?: McpController;
 }
 
 type Busy = 'download' | 'import' | 'sweep' | 'refetch' | null;
@@ -28,6 +43,9 @@ type Busy = 'download' | 'import' | 'sweep' | 'refetch' | null;
 export function SettingsTabShell(props: SettingsTabShellProps) {
   const [busy, setBusy] = useState<Busy>(null);
   const [last, setLast] = useState<string | null>(null);
+  const [retentionDays, setRetentionDays] = useState(props.retentionDays);
+  const [mainCurrency, setMainCurrency] = useState(props.mainCurrency);
+  const [chartPalette, setChartPalette] = useState<CanvasPaletteId>(props.chartPalette);
 
   const guard = async (kind: Exclude<Busy, null>, fn: () => Promise<string | null>) => {
     if (busy) return;
@@ -72,6 +90,8 @@ export function SettingsTabShell(props: SettingsTabShellProps) {
           Configure currency, retention, and CSV import behaviour for the Jim plugin.
         </p>
       </header>
+
+      {props.mcp && <MCPSectionHost controller={props.mcp} />}
 
       <SettingsSection
         title="CSV import"
@@ -124,8 +144,12 @@ export function SettingsTabShell(props: SettingsTabShellProps) {
           <input
             type="number"
             min={1}
-            value={props.retentionDays}
-            onChange={(e) => props.onChangeRetentionDays?.(Math.max(1, Number(e.target.value)))}
+            value={retentionDays}
+            onChange={(e) => {
+              const v = Math.max(1, Number(e.target.value));
+              setRetentionDays(v);
+              props.onChangeRetentionDays?.(v);
+            }}
           />
         </label>
         <button
@@ -145,10 +169,13 @@ export function SettingsTabShell(props: SettingsTabShellProps) {
         <label className="jim-settings-inline">
           <span>Palette</span>
           <select
-            value={props.chartPalette}
+            value={chartPalette}
             onChange={(e) => {
               const next = e.target.value;
-              if (isCanvasPaletteId(next)) props.onChangeChartPalette?.(next);
+              if (isCanvasPaletteId(next)) {
+                setChartPalette(next);
+                props.onChangeChartPalette?.(next);
+              }
             }}
           >
             {CANVAS_PALETTE_IDS.map((id) => (
@@ -165,8 +192,12 @@ export function SettingsTabShell(props: SettingsTabShellProps) {
           <span>Main currency</span>
           <input
             maxLength={3}
-            value={props.mainCurrency}
-            onChange={(e) => props.onChangeMainCurrency?.(e.target.value.toUpperCase())}
+            value={mainCurrency}
+            onChange={(e) => {
+              const v = e.target.value.toUpperCase();
+              setMainCurrency(v);
+              props.onChangeMainCurrency?.(v);
+            }}
           />
         </label>
         <p className="jim-settings-readonly">
@@ -223,5 +254,29 @@ function SettingsSection({ title, helper, children }: SettingsSectionProps) {
       </div>
       <div className="jim-settings-section-body">{children}</div>
     </section>
+  );
+}
+
+function MCPSectionHost({ controller }: { readonly controller: McpController }) {
+  const snap = useSyncExternalStore(
+    controller.subscribe,
+    controller.getSnapshot,
+    controller.getSnapshot,
+  );
+  return (
+    <MCPSection
+      enabled={snap.enabled}
+      port={snap.port}
+      token={snap.token}
+      status={snap.status}
+      vaultName={controller.vaultName}
+      onToggleEnabled={(next) => void controller.setEnabled(next)}
+      onChangePort={(port) => void controller.setPort(port)}
+      onCopyToken={(token) => controller.copy(token)}
+      onRegenerateToken={() => controller.regenerateToken()}
+      onCopySnippet={(snippet) => controller.copy(snippet)}
+      confirmRegenerate={() => controller.confirmRegenerate()}
+      notify={controller.notify}
+    />
   );
 }

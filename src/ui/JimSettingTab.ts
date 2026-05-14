@@ -2,7 +2,7 @@ import { type App, PluginSettingTab, type Plugin } from 'obsidian';
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { PLUGIN_ROOT_CLASS } from '@/types';
-import { SettingsTabShell } from '@/ui/SettingsTabShell';
+import { SettingsTabShell, type McpController } from '@/ui/SettingsTabShell';
 import type { DownloadOutcome } from '@/adapters/sampleCsvDownloader';
 import type { CanvasPaletteId } from '@/charts/colorPalette';
 
@@ -21,6 +21,7 @@ export interface JimSettingTabHandlers {
   getChartPalette: () => CanvasPaletteId;
   getFxProviderName: () => string;
   getDbPath: () => string;
+  getMcpController?: () => McpController | undefined;
 }
 
 export class JimSettingTab extends PluginSettingTab {
@@ -55,6 +56,7 @@ export class JimSettingTab extends PluginSettingTab {
         onChangeMainCurrency: this.handlers.onChangeMainCurrency,
         onChangeRetentionDays: this.handlers.onChangeRetentionDays,
         onChangeChartPalette: this.handlers.onChangeChartPalette,
+        mcp: this.handlers.getMcpController?.(),
       }),
     );
   }

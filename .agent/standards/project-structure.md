@@ -47,6 +47,7 @@ src/format/              Locale-aware amount/date formatters.
 src/fx/                  FxProvider abstraction (Frankfurter), FxCache (sqlite), FxConverter, backfill.
 src/import/              CSV import pipeline orchestration (validate → dedup → insert → backfill FX).
 src/logging/             Logger + VaultFileSink + redaction; rotated log files under .jim/logs/.
+src/mcp/                 Local MCP server: lifecycle (runtime/server), auth + middleware, settings, port allocation, workdir/state, tools, prompts (slices + skills). Subtree below.
 src/openingBalances/     Opening-balances adapter + types.
 src/retention/           Soft-delete retention sweep (purge rows older than configured days).
 src/runtime/             Plugin-runtime glue (FinanceView, settings tab wiring, ribbon).
@@ -82,9 +83,38 @@ src/ui/foundations/                Design-system primitives: DesignTokens (spaci
 
 Stories sit beside their component (`Foo.tsx` + `Foo.stories.tsx`).
 
+## src/mcp/
+
+```
+src/mcp/index.ts             Public entry: exports server factory + types for plugin runtime to consume.
+src/mcp/runtime.ts           Lifecycle glue: start/stop, settings wiring, logger plumbing.
+src/mcp/server.ts            MCP server construction: registers tools + prompts on @modelcontextprotocol/sdk Server.
+src/mcp/auth.ts              Bearer-token generation, comparison, redaction helpers.
+src/mcp/authMiddleware.ts    HTTP middleware enforcing bearer token + structured error responses.
+src/mcp/settings.ts          MCP-section settings shape, defaults, persistence via Plugin loadData/saveData.
+src/mcp/configSnippet.ts     Generates a copy-pasteable client config snippet (URL + token redaction policy).
+src/mcp/port.ts              Port allocation/probe helper (free-port discovery, validation).
+src/mcp/logging.ts           MCP-scoped logger adapter (structured, redaction-aware).
+src/mcp/errors.ts            Typed MCP error helpers + JSON-RPC error mapping.
+src/mcp/schemas.ts           Shared Zod schemas (tool args / responses).
+src/mcp/types.ts             Cross-cutting MCP types.
+src/mcp/workdir.ts           Import workdir + state persistence (.jim/mcp/imports/<id>/).
+src/mcp/tools/               Registered tools: csvInspect, csvHeal, importWorkdir, importMapping,
+                             importPreviewMapping, importDryRun, importClassifications, importCommit,
+                             importCleanupWorkdir, importState, importInstructions, categoriesExisting,
+                             getInstructions, vaultInfo.
+src/mcp/prompts/             Prompt assets: importCsv prompt + template, default categories JSON,
+                             markdown declaration shim. Subdirs:
+                               slices/   Phased import prompt slices (init, inspect, map, classify, verify,
+                                         finish) + errors/healing/overview composed via slices/index.ts.
+                               skills/   Bundled skills (e.g. import-csv/SKILL.md) + skill builders.
+```
+
 ## tests/
 
 ```
+tests/fixtures/          Static fixtures for integration tests (e.g. mcp-import sample CSV).
+tests/integration/       Integration tests that exercise multiple modules end-to-end (MCP SDK + import flow).
 tests/mocks/             Test doubles (e.g. obsidian module shim, msw FX server).
 tests/unit/              Unit tests, mirror tree of src/ — one folder per src/<concern>.
 ```

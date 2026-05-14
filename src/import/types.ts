@@ -32,6 +32,7 @@ export type ImportResult =
 export interface DedupResult {
   readonly toInsert: readonly NormalizedRow[];
   readonly toEnrich: readonly { existing: Transaction; from: NormalizedRow }[];
+  readonly toRestore: readonly { existing: Transaction; from: NormalizedRow }[];
 }
 
 export interface NormalizedRow {

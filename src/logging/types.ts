@@ -28,3 +28,7 @@ export const DEFAULT_REDACT_KEYS = [
 ] as const;
 
 export type RedactKey = (typeof DEFAULT_REDACT_KEYS)[number];
+
+export const ALWAYS_REDACT_KEYS = ['token', 'authorization', 'auth'] as const;
+
+export type AlwaysRedactKey = (typeof ALWAYS_REDACT_KEYS)[number];

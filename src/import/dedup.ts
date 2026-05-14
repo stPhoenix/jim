@@ -7,6 +7,7 @@ import type { NormalizedRow } from '@/import/types';
 export interface DedupBuckets {
   readonly toInsert: NormalizedRow[];
   readonly toEnrich: { existing: Transaction; from: NormalizedRow }[];
+  readonly toRestore: { existing: Transaction; from: NormalizedRow }[];
 }
 
 export function dedupRows(
@@ -14,7 +15,7 @@ export function dedupRows(
   nameToAccountId: ReadonlyMap<string, string>,
   txns: TransactionsAdapter,
 ): DedupBuckets {
-  const buckets: DedupBuckets = { toInsert: [], toEnrich: [] };
+  const buckets: DedupBuckets = { toInsert: [], toEnrich: [], toRestore: [] };
   const existing = txns.list({ includeDeleted: true });
   const byTransactionId = new Map<string, Transaction>();
   const byHash = new Map<string, Transaction>();
@@ -46,13 +47,15 @@ export function dedupRows(
     if (strongId.length > 0) {
       const dup = byTransactionId.get(strongId);
       if (dup) {
-        buckets.toEnrich.push({ existing: dup, from: normalized });
+        if (dup.deleted_at) buckets.toRestore.push({ existing: dup, from: normalized });
+        else buckets.toEnrich.push({ existing: dup, from: normalized });
         continue;
       }
     }
     const hashDup = byHash.get(normalized.precomputed_id);
     if (hashDup) {
-      buckets.toEnrich.push({ existing: hashDup, from: normalized });
+      if (hashDup.deleted_at) buckets.toRestore.push({ existing: hashDup, from: normalized });
+      else buckets.toEnrich.push({ existing: hashDup, from: normalized });
       continue;
     }
     buckets.toInsert.push(normalized);

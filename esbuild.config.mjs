@@ -32,6 +32,7 @@ const context = await esbuild.context({
     '@lezer/highlight',
     '@lezer/lr',
     ...builtins,
+    ...builtins.map((b) => `node:${b}`),
   ],
   format: 'cjs',
   target: 'es2022',
@@ -46,6 +47,7 @@ const context = await esbuild.context({
   },
   loader: {
     '.css': 'text',
+    '.md': 'text',
   },
 });
 
@@ -61,7 +63,7 @@ if (prod) {
   const wasmBytes = statSync('sql-wasm-browser.wasm').size;
   const sizeKb = (sizeBytes / 1024).toFixed(1);
   const wasmKb = (wasmBytes / 1024).toFixed(1);
-  const budgetKb = 1024;
+  const budgetKb = 1280;
   const headroomKb = (budgetKb - Number(sizeKb)).toFixed(1);
   console.log(
     `[bundle] main.js = ${sizeKb} KB (budget ${budgetKb} KB, headroom ${headroomKb} KB); sql-wasm-browser.wasm = ${wasmKb} KB (sidecar)`,

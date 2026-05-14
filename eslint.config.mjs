@@ -11,6 +11,7 @@ export default tseslint.config(
       'node_modules/',
       'coverage/',
       'dist/',
+      'release/',
       'storybook-static/',
       '!.storybook/',
     ],
@@ -56,7 +57,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['esbuild.config.mjs', 'vitest.config.ts', '*.config.{js,cjs,mjs,ts}'],
+    files: [
+      'esbuild.config.mjs',
+      'vitest.config.ts',
+      '*.config.{js,cjs,mjs,ts}',
+      '.agent/scripts/**/*.{js,cjs,mjs,ts}',
+    ],
     rules: {
       'no-console': 'off',
     },
