@@ -9,6 +9,7 @@ import { FinanceViewBody } from '@/ui/dashboard/FinanceViewBody';
 import { FinanceViewShell } from '@/ui/FinanceViewShell';
 import { CATEGORIES_PANEL_HEADER_ID } from '@/ui/widgets/CategoriesPanel';
 import { FINANCE_ROOT_CLASS, PLUGIN_ROOT_CLASS, VIEW_TYPE_FINANCE } from '@/types';
+import { useTransferSuggestionsStore } from '@/state/transferSuggestionsStore';
 import type { CanvasPaletteId } from '@/charts/colorPalette';
 
 export type FinanceDbProvider = () => Promise<FinanceDb>;
@@ -95,6 +96,7 @@ export class FinanceView extends ItemView {
     try {
       this.dbInstance = await this.deps.dbProvider();
       this.renderBody();
+      useTransferSuggestionsStore.getState().requestRecompute();
     } catch (error) {
       if (!this.root) return;
       this.deps.logger.error('view.dbLoadFailed', { error: String(error) });

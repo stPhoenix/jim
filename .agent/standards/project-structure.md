@@ -51,11 +51,11 @@ src/logging/             Logger + VaultFileSink + redaction; rotated log files u
 src/mcp/                 Local MCP server: lifecycle (runtime/server), auth + middleware, settings, port allocation, workdir/state, tools, prompts (slices + skills). Subtree below.
 src/openingBalances/     Opening-balances adapter + types.
 src/retention/           Soft-delete retention sweep (purge rows older than configured days).
-src/runtime/             Plugin-runtime glue (FinanceView, settings tab wiring, ribbon).
-src/state/               Zustand stores (filters, UI flags, notifications, UI prefs persisted via plugin loadData/saveData) + date-range resolver.
+src/runtime/             Plugin-runtime glue (FinanceView, settings tab wiring, ribbon) + transferSuggestionsRunner (debounced recompute + store push).
+src/state/               Zustand stores (filters, UI flags, notifications, UI prefs persisted via plugin loadData/saveData; transferSuggestions candidate cache + session skips + focused pair; suggestionSettings window-days with persistor) + date-range resolver.
 src/testing/             Shared fixture factories for Storybook stories (not shipped); includes adapter fakes (e.g. FakeCategoriesAdapter).
 src/transactions/        Transactions adapter (incl. bulk update) + types + computeTxnId hashing; bulk-edit preflight (selection classification, paired-conflict detection) + commit (apply field changes, resolve transfer-pair conflicts via skip/unlink, notify).
-src/transfers/           Transfer-pair classification, edit ops, row shaping.
+src/transfers/           Transfer-pair classification, edit ops, row shaping; suggestion engine (suggestTransferPairs candidate generation with confidence buckets, descriptionHints keyword/account/last-4 signals, buildSuggestionTxns FX-cache enrichment to main currency).
 src/types/               Cross-cutting type aliases (e.g. Result).
 src/ui/                  React UI; mounted by FinanceView/Modal hosts. Subtree below.
 src/util/                Generic helpers (debounce, fuzzy string matcher, secure random id).
@@ -66,6 +66,7 @@ src/util/                Generic helpers (debounce, fuzzy string matcher, secure
 ```
 src/ui/FinanceViewShell.tsx        Wrapper used as the FinanceView mount point.
 src/ui/SettingsTabShell.tsx        Settings panel React tree (mounted into PluginSettingTab).
+src/ui/SuggestionWindowField.tsx   Numeric settings field (0–30) for transfer-suggestion window-days; commits via Zod schema with Notice on invalid.
 src/ui/ComposedDashboard.stories.tsx  Composed dashboard story: DashboardShell with all widgets
                                       mounted in slots from inline fixtures (populated/empty/loading/
                                       mixed-currency variants).
@@ -77,7 +78,10 @@ src/ui/dashboard/                  Dashboard composition: DashboardShell, Filter
 src/ui/widgets/                    Read-only widgets: BalanceWidget, BalanceCard, Pies, CashflowWidget,
                                    TxnTable, TransfersSection, NotificationsPanel; plus the collapsible
                                    CategoriesPanel (add/rename/remove with usage counts + system-row guard,
-                                   persisted via uiPrefsStore).
+                                   persisted via uiPrefsStore); SuggestedTransfersPanel (collapsible
+                                   candidate list ordered by confidence/date/amount) + SuggestedTransferRow
+                                   (link/skip/pick-other) + SuggestedTransfersAlternates + AlternateRow
+                                   + ConfidenceBadge (High/Medium/Low pill).
 src/ui/modals/                     Modal hosts + forms: TxnEditModal/Form, TransferPairPrompt/EditModal/Form,
                                    AccountMgmtModal/Panel, FxInspectorModal/Panel, BulkEditModal/Form
                                    (multi-row category/account/type edit with paired-conflict resolution UI)

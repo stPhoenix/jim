@@ -17,11 +17,13 @@ export interface JimSettingTabHandlers {
   onChangeMainCurrency?: (currency: string) => void;
   onChangeRetentionDays?: (days: number) => void;
   onChangeChartPalette?: (id: CanvasPaletteId) => void;
+  onChangeTransferSuggestionWindowDays?: (days: number) => void;
   getMainCurrency: () => string;
   getRetentionDays: () => number;
   getChartPalette: () => CanvasPaletteId;
   getFxProviderName: () => string;
   getDbPath: () => string;
+  getTransferSuggestionWindowDays: () => number;
   getMcpController?: () => McpController | undefined;
 }
 
@@ -55,9 +57,11 @@ export class JimSettingTab extends PluginSettingTab {
         chartPalette: this.handlers.getChartPalette(),
         fxProviderName: this.handlers.getFxProviderName(),
         dbPath: this.handlers.getDbPath(),
+        transferSuggestionWindowDays: this.handlers.getTransferSuggestionWindowDays(),
         onChangeMainCurrency: this.handlers.onChangeMainCurrency,
         onChangeRetentionDays: this.handlers.onChangeRetentionDays,
         onChangeChartPalette: this.handlers.onChangeChartPalette,
+        onChangeTransferSuggestionWindowDays: this.handlers.onChangeTransferSuggestionWindowDays,
         mcp: this.handlers.getMcpController?.(),
       }),
     );

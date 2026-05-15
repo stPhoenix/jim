@@ -23,9 +23,11 @@ const meta: Meta<typeof SettingsTabShell> = {
     chartPalette: DEFAULT_CANVAS_PALETTE_ID,
     fxProviderName: 'Frankfurter (https://api.frankfurter.dev/v1)',
     dbPath: '.jim/finance/db.sqlite',
+    transferSuggestionWindowDays: 5,
     onChangeMainCurrency: fn(),
     onChangeRetentionDays: fn(),
     onChangeChartPalette: fn(),
+    onChangeTransferSuggestionWindowDays: fn(),
   },
   argTypes: {
     chartPalette: {

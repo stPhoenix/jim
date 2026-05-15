@@ -9,6 +9,7 @@ import { OpeningBalancesAdapter } from '@/openingBalances/openingBalancesAdapter
 import { TransactionsAdapter } from '@/transactions/transactionsAdapter';
 import { useFinanceFilterStore } from '@/state/financeFilterStore';
 import { resolveDateRange } from '@/state/dateRange';
+import { useTransferSuggestionsStore } from '@/state/transferSuggestionsStore';
 import type { Transaction } from '@/transactions/types';
 import type { Account } from '@/accounts/types';
 import type { OpeningBalance } from '@/openingBalances/types';
@@ -42,9 +43,12 @@ import type { TxnFormValues } from '@/ui/modals/txnFormSchema';
 import { BulkEditModal } from '@/ui/modals/BulkEditModal';
 import { classifyBulkSelection } from '@/transactions/bulkEditPreflight';
 import { commitBulkEdit } from '@/transactions/bulkEditCommit';
-import { TransferPairOps } from '@/transfers/transferPairOps';
+import { linkTransferPair, TransferPairOps } from '@/transfers/transferPairOps';
 import { shapeTransferRows, type TransferRow } from '@/transfers/transferRows';
 import { TransfersSection } from '@/ui/widgets/TransfersSection';
+import { SuggestedTransfersPanel } from '@/ui/widgets/SuggestedTransfersPanel';
+import { Notice } from 'obsidian';
+import type { CandidatePair } from '@/transfers/suggestions';
 import { CategoriesPanel } from '@/ui/widgets/CategoriesPanel';
 import { TransferPairPromptModal } from '@/ui/modals/TransferPairPromptModal';
 import { TransferPairEditModal } from '@/ui/modals/TransferPairEditModal';
@@ -305,6 +309,13 @@ export function FinanceViewBody({
           transaction_id: values.transaction_id || null,
           transfer_id: values.transfer_id || null,
         });
+        const affectsSuggestions =
+          values.date !== row.date ||
+          values.account_id !== row.account_id ||
+          (values.transfer_id || null) !== (row.transfer_id ?? null);
+        if (affectsSuggestions) {
+          useTransferSuggestionsStore.getState().requestRecompute();
+        }
         refresh();
       },
       onSoftDelete: async () => {
@@ -314,6 +325,7 @@ export function FinanceViewBody({
         } else {
           adapters.txns.softDelete(row.id);
         }
+        useTransferSuggestionsStore.getState().requestRecompute();
         refresh();
       },
     });
@@ -330,6 +342,7 @@ export function FinanceViewBody({
     for (const row of rows) {
       pairOps.softDeletePair(row.transfer_id);
     }
+    useTransferSuggestionsStore.getState().requestRecompute();
     refresh();
   };
 
@@ -368,6 +381,7 @@ export function FinanceViewBody({
             notify,
           });
           setSelectionResetToken((n) => n + 1);
+          useTransferSuggestionsStore.getState().requestRecompute();
           refresh();
         } catch (err) {
           notify?.(
@@ -404,7 +418,29 @@ export function FinanceViewBody({
     for (const row of singles) {
       adapters.txns.softDelete(row.id);
     }
+    useTransferSuggestionsStore.getState().requestRecompute();
     refresh();
+  };
+
+  const handleLinkSuggestedPair = (pair: CandidatePair) => {
+    if (!snapshot) return;
+    const accountNameById = new Map(snapshot.accounts.map((a) => [a.id, a.name]));
+    try {
+      linkTransferPair(pair.outflow, pair.inflow, {
+        db,
+        transactions: adapters.txns,
+        notify: (message) => new Notice(message),
+        accountName: (id) => accountNameById.get(id) ?? id,
+        onLinked: (info) => {
+          useTransferSuggestionsStore.getState().forgetPair(info.pairKey);
+          useTransferSuggestionsStore.getState().requestRecompute();
+        },
+      });
+      refresh();
+    } catch (error) {
+      notify?.(`Link failed: ${error instanceof Error ? error.message : 'unknown error'}`, 'error');
+      logger.error('suggestions.link.failed', { error: String(error) });
+    }
   };
 
   const openPairFlow = (transferId: string, originatingTxnId: string | null) => {
@@ -418,6 +454,7 @@ export function FinanceViewBody({
         if (choice === 'cancel') return;
         if (choice === 'unlink-and-edit') {
           new TransferPairOps({ db, transactions: adapters.txns }).unlinkPair(transferId);
+          useTransferSuggestionsStore.getState().requestRecompute();
           refresh();
           if (originatingTxnId) {
             const updatedRow = snapshot.tableRows.find((r) => r.id === originatingTxnId);
@@ -431,6 +468,7 @@ export function FinanceViewBody({
           accountNameById,
           onSave: async (values) => {
             applyTxnPairEdit(db, adapters.txns, halves, values);
+            useTransferSuggestionsStore.getState().requestRecompute();
             refresh();
           },
         }).open();
@@ -527,6 +565,7 @@ export function FinanceViewBody({
             }}
             onRestore={(row) => {
               adapters.txns.restore(row.id);
+              useTransferSuggestionsStore.getState().requestRecompute();
               refresh();
             }}
             onRetryFx={async (row) => {
@@ -551,6 +590,12 @@ export function FinanceViewBody({
             mainCurrency={mainCurrency}
             onRowClick={(row) => openPairFlow(row.transfer_id, null)}
             onBulkDelete={handleTransfersBulkDelete}
+            suggestedTransfersSlot={
+              <SuggestedTransfersPanel
+                mainCurrency={mainCurrency}
+                onLink={(pair) => handleLinkSuggestedPair(pair)}
+              />
+            }
           />
         ) : undefined,
       }}

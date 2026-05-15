@@ -6,6 +6,7 @@ import {
   isCanvasPaletteId,
 } from '@/charts/colorPalette';
 import { MCPSection } from '@/ui/MCPSection';
+import { SUGGESTION_WINDOW_HELPER, SuggestionWindowField } from '@/ui/SuggestionWindowField';
 import type { McpSnapshot } from '@/mcp';
 
 export interface McpController {
@@ -33,9 +34,11 @@ export interface SettingsTabShellProps {
   readonly chartPalette: CanvasPaletteId;
   readonly fxProviderName: string;
   readonly dbPath: string;
+  readonly transferSuggestionWindowDays: number;
   readonly onChangeMainCurrency?: (currency: string) => void;
   readonly onChangeRetentionDays?: (days: number) => void;
   readonly onChangeChartPalette?: (id: CanvasPaletteId) => void;
+  readonly onChangeTransferSuggestionWindowDays?: (days: number) => void;
   readonly mcp?: McpController;
 }
 
@@ -200,6 +203,13 @@ export function SettingsTabShell(props: SettingsTabShellProps) {
             ))}
           </select>
         </label>
+      </SettingsSection>
+
+      <SettingsSection title="Transfers" helper={SUGGESTION_WINDOW_HELPER}>
+        <SuggestionWindowField
+          value={props.transferSuggestionWindowDays}
+          onChange={(days) => props.onChangeTransferSuggestionWindowDays?.(days)}
+        />
       </SettingsSection>
 
       <SettingsSection title="FX" helper="Main currency, provider, and rate-cache tools.">

@@ -13,7 +13,20 @@ import { AccountsAdapter } from '@/accounts';
 import { TransactionsAdapter } from '@/transactions';
 import { CategoriesAdapter } from '@/categories';
 import { CATEGORIES_PANEL_HEADER_ID } from '@/ui/widgets/CategoriesPanel';
-import { DEFAULT_UI_PREFS, setUiPrefsPersistor, useUiPrefsStore, type UiPrefsState } from '@/state';
+import {
+  DEFAULT_SUGGESTION_SETTINGS,
+  DEFAULT_UI_PREFS,
+  SUGGESTION_WINDOW_DEFAULT,
+  setSuggestionSettingsPersistor,
+  setTransferSuggestionsRunner,
+  setUiPrefsPersistor,
+  suggestionWindowSchema,
+  useSuggestionSettingsStore,
+  useUiPrefsStore,
+  type SuggestionSettingsState,
+  type UiPrefsState,
+} from '@/state';
+import { buildTransferSuggestionsRunner } from '@/runtime/transferSuggestionsRunner';
 import { runImport, type ImportResult } from '@/import';
 import { FrankfurterProvider, FxCache, FxConverter, backfillFxRates, type FxProvider } from '@/fx';
 import { runRetentionSweep, type SweepResult } from '@/retention';
@@ -74,6 +87,7 @@ interface JimSettings {
   chartPalette: CanvasPaletteId;
   mcp: McpSettings;
   ui: UiPrefsState;
+  suggestions: SuggestionSettingsState;
 }
 
 const DEFAULT_SETTINGS: JimSettings = {
@@ -82,6 +96,7 @@ const DEFAULT_SETTINGS: JimSettings = {
   chartPalette: DEFAULT_CANVAS_PALETTE_ID,
   mcp: { ...DEFAULT_MCP_SETTINGS },
   ui: { ...DEFAULT_UI_PREFS },
+  suggestions: { ...DEFAULT_SUGGESTION_SETTINGS },
 };
 
 export default class JimPlugin extends Plugin {
@@ -90,12 +105,15 @@ export default class JimPlugin extends Plugin {
     ...DEFAULT_SETTINGS,
     mcp: { ...DEFAULT_MCP_SETTINGS },
     ui: { ...DEFAULT_UI_PREFS },
+    suggestions: { ...DEFAULT_SUGGESTION_SETTINGS },
   };
   mcp!: McpPublic;
   private mcpRuntime!: McpRuntime;
   private mcpServer!: JimMcpServer;
   private financeDbPromise: Promise<FinanceDb> | null = null;
   private fxProvider: FxProvider | null = null;
+  private suggestionsRunner: ReturnType<typeof buildTransferSuggestionsRunner> | null = null;
+  private suggestionsSettingsUnsub: (() => void) | null = null;
 
   async onload(): Promise<void> {
     const sink = new VaultFileSink({
@@ -111,11 +129,32 @@ export default class JimPlugin extends Plugin {
       ...(stored ?? {}),
       mcp: normalizeMcpSettings((stored as { mcp?: unknown } | null)?.mcp),
       ui: { ...DEFAULT_UI_PREFS, ...((stored as { ui?: Partial<UiPrefsState> } | null)?.ui ?? {}) },
+      suggestions: normalizeSuggestionSettings(
+        (stored as { suggestions?: Partial<SuggestionSettingsState> } | null)?.suggestions,
+      ),
     };
     useUiPrefsStore.getState().hydrate(this.settings.ui);
     setUiPrefsPersistor((next) => {
       this.settings = { ...this.settings, ui: next };
       void this.saveData(this.settings);
+    });
+    useSuggestionSettingsStore.getState().hydrate(this.settings.suggestions);
+    setSuggestionSettingsPersistor((next) => {
+      this.settings = { ...this.settings, suggestions: next };
+      void this.saveData(this.settings);
+    });
+
+    this.suggestionsRunner = buildTransferSuggestionsRunner({
+      dbProvider: () => this.getFinanceDb(),
+      mainCurrency: () => this.settings.mainCurrency,
+      logger: this.logger,
+    });
+    const runner = this.suggestionsRunner;
+    setTransferSuggestionsRunner(() => runner.trigger());
+    this.suggestionsSettingsUnsub = useSuggestionSettingsStore.subscribe((state, prev) => {
+      if (state.transferSuggestionWindowDays !== prev.transferSuggestionWindowDays) {
+        runner.trigger();
+      }
     });
     if (!isCanvasPaletteId(this.settings.chartPalette)) {
       this.settings.chartPalette = DEFAULT_CANVAS_PALETTE_ID;
@@ -302,11 +341,16 @@ export default class JimPlugin extends Plugin {
         onChangeChartPalette: (id) => {
           void this.changeChartPalette(id);
         },
+        onChangeTransferSuggestionWindowDays: (days) => {
+          useSuggestionSettingsStore.getState().setTransferSuggestionWindowDays(days);
+        },
         getMainCurrency: () => this.settings.mainCurrency,
         getRetentionDays: () => this.settings.retentionDays,
         getChartPalette: () => this.settings.chartPalette,
         getFxProviderName: () => 'Frankfurter (https://api.frankfurter.dev/v1)',
         getDbPath: () => DB_PATH,
+        getTransferSuggestionWindowDays: () =>
+          useSuggestionSettingsStore.getState().transferSuggestionWindowDays,
         getMcpController: () => this.getMcpController(),
       }),
     );
@@ -392,6 +436,7 @@ export default class JimPlugin extends Plugin {
         if (s.fxBackfillPairs.length > 0) {
           void this.runFxBackfill(s.fxBackfillPairs);
         }
+        this.suggestionsRunner?.trigger();
       } else if (result.stage === 'transfer-gate') {
         const sample = (result.transferErrors ?? [])
           .slice(0, 5)
@@ -559,6 +604,12 @@ export default class JimPlugin extends Plugin {
 
   async onunload(): Promise<void> {
     setUiPrefsPersistor(null);
+    setSuggestionSettingsPersistor(null);
+    setTransferSuggestionsRunner(null);
+    this.suggestionsSettingsUnsub?.();
+    this.suggestionsSettingsUnsub = null;
+    this.suggestionsRunner?.cancel();
+    this.suggestionsRunner = null;
     this.logger?.info('plugin.unloaded', {});
     try {
       await this.mcpServer?.stop();
@@ -749,6 +800,15 @@ export default class JimPlugin extends Plugin {
     await leaf.setViewState({ type: VIEW_TYPE_FINANCE, active: true });
     workspace.revealLeaf(leaf);
   }
+}
+
+function normalizeSuggestionSettings(
+  raw: Partial<SuggestionSettingsState> | undefined,
+): SuggestionSettingsState {
+  const parsed = suggestionWindowSchema.safeParse(raw?.transferSuggestionWindowDays);
+  return {
+    transferSuggestionWindowDays: parsed.success ? parsed.data : SUGGESTION_WINDOW_DEFAULT,
+  };
 }
 
 function pickCsvText(): Promise<string | null> {

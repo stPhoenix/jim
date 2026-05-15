@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { ArrowLeftRight, Eye, EyeOff, Search, Trash2 } from 'lucide-react';
 import type { TransferRow } from '@/transfers/transferRows';
 import { formatAmount, formatDate } from '@/format';
@@ -15,6 +23,7 @@ export interface TransfersSectionProps {
   readonly onRowClick?: (row: TransferRow) => void;
   readonly onBulkDelete?: (rows: readonly TransferRow[]) => void;
   readonly initialPageSize?: 10 | 100;
+  readonly suggestedTransfersSlot?: ReactNode;
 }
 
 const STATUS_RANK: Record<string, number> = { paired: 0, orphan: 1, invalid: 2 };
@@ -177,6 +186,7 @@ export function TransfersSection(props: TransfersSectionProps) {
 
   return (
     <section className="jim-transfers-section">
+      {props.suggestedTransfersSlot}
       <header className="jim-txn-toolbar">
         <h3 className="jim-txn-toolbar-title">Transfers ({filtered.length})</h3>
         <label className="jim-txn-search" aria-label="Fuzzy search transfer description">
