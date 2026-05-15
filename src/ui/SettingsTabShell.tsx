@@ -25,6 +25,7 @@ export interface SettingsTabShellProps {
   readonly onImportCsv: () => Promise<unknown>;
   readonly onRetentionSweep: () => Promise<unknown>;
   readonly onManageAccounts: () => void;
+  readonly onManageCategories: () => void;
   readonly onOpenFxInspector?: () => void;
   readonly onRefetchFx?: () => Promise<unknown>;
   readonly mainCurrency: string;
@@ -132,6 +133,20 @@ export function SettingsTabShell(props: SettingsTabShellProps) {
           disabled={busy !== null}
         >
           Manage accounts
+        </button>
+      </SettingsSection>
+
+      <SettingsSection
+        title="Categories"
+        helper="Add, rename, or remove category entries. Opens the dashboard widget."
+      >
+        <button
+          type="button"
+          className="jim-settings-button jim-secondary"
+          onClick={props.onManageCategories}
+          disabled={busy !== null}
+        >
+          Manage categories
         </button>
       </SettingsSection>
 

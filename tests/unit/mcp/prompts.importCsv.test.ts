@@ -20,9 +20,9 @@ describe('import_csv prompt', () => {
     expect(getTemplateBody()).toBe(onDisk);
   });
 
-  it('categories.default.json snapshot — 34 entries', () => {
+  it('categories.default.json snapshot — 13 entries', () => {
     const onDisk = JSON.parse(readFileSync(CATEGORIES_PATH, 'utf8'));
-    expect(onDisk).toHaveLength(34);
+    expect(onDisk).toHaveLength(13);
     expect(DEFAULT_CATEGORIES).toEqual(onDisk);
   });
 
@@ -33,9 +33,9 @@ describe('import_csv prompt', () => {
     expect(rendered.includes('{{csv_path}}')).toBe(false);
   });
 
-  it('categories_block defaults to all 34 entries when arg absent', () => {
+  it('categories_block defaults to all bundled entries when arg absent', () => {
     const rendered = renderImportCsvPrompt({ csv_path: 'a.csv' });
-    expect(rendered).toContain('- Groceries');
+    expect(rendered).toContain('- Food & Dining');
     expect(rendered).toContain('- Uncategorized');
     for (const c of DEFAULT_CATEGORIES) expect(rendered).toContain(`- ${c}`);
   });

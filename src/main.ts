@@ -11,6 +11,9 @@ import { loadFinanceDb, type FinanceDb } from '@/db';
 import { DEFAULT_SAMPLE_PATH, SAMPLE_CSV } from '@/csv';
 import { AccountsAdapter } from '@/accounts';
 import { TransactionsAdapter } from '@/transactions';
+import { CategoriesAdapter } from '@/categories';
+import { CATEGORIES_PANEL_HEADER_ID } from '@/ui/widgets/CategoriesPanel';
+import { DEFAULT_UI_PREFS, setUiPrefsPersistor, useUiPrefsStore, type UiPrefsState } from '@/state';
 import { runImport, type ImportResult } from '@/import';
 import { FrankfurterProvider, FxCache, FxConverter, backfillFxRates, type FxProvider } from '@/fx';
 import { runRetentionSweep, type SweepResult } from '@/retention';
@@ -70,6 +73,7 @@ interface JimSettings {
   retentionDays: number;
   chartPalette: CanvasPaletteId;
   mcp: McpSettings;
+  ui: UiPrefsState;
 }
 
 const DEFAULT_SETTINGS: JimSettings = {
@@ -77,11 +81,16 @@ const DEFAULT_SETTINGS: JimSettings = {
   retentionDays: DEFAULT_RETENTION_DAYS,
   chartPalette: DEFAULT_CANVAS_PALETTE_ID,
   mcp: { ...DEFAULT_MCP_SETTINGS },
+  ui: { ...DEFAULT_UI_PREFS },
 };
 
 export default class JimPlugin extends Plugin {
   logger!: Logger;
-  settings: JimSettings = { ...DEFAULT_SETTINGS, mcp: { ...DEFAULT_MCP_SETTINGS } };
+  settings: JimSettings = {
+    ...DEFAULT_SETTINGS,
+    mcp: { ...DEFAULT_MCP_SETTINGS },
+    ui: { ...DEFAULT_UI_PREFS },
+  };
   mcp!: McpPublic;
   private mcpRuntime!: McpRuntime;
   private mcpServer!: JimMcpServer;
@@ -101,7 +110,13 @@ export default class JimPlugin extends Plugin {
       ...DEFAULT_SETTINGS,
       ...(stored ?? {}),
       mcp: normalizeMcpSettings((stored as { mcp?: unknown } | null)?.mcp),
+      ui: { ...DEFAULT_UI_PREFS, ...((stored as { ui?: Partial<UiPrefsState> } | null)?.ui ?? {}) },
     };
+    useUiPrefsStore.getState().hydrate(this.settings.ui);
+    setUiPrefsPersistor((next) => {
+      this.settings = { ...this.settings, ui: next };
+      void this.saveData(this.settings);
+    });
     if (!isCanvasPaletteId(this.settings.chartPalette)) {
       this.settings.chartPalette = DEFAULT_CANVAS_PALETTE_ID;
     }
@@ -121,7 +136,7 @@ export default class JimPlugin extends Plugin {
     });
     registerCategoriesExistingTool(this.mcpServer, {
       mcpLog,
-      db: () => this.getFinanceDb(),
+      db: async () => new CategoriesAdapter({ db: await this.getFinanceDb() }),
     });
     const vaultFs = this.app.vault
       .adapter as unknown as import('@/adapters/vaultFileSink').FileAdapterLike;
@@ -163,7 +178,7 @@ export default class JimPlugin extends Plugin {
         const db = await this.getFinanceDb();
         const result = await categoriesExistingExec({
           mcpLog,
-          db: async () => db,
+          db: async () => new CategoriesAdapter({ db }),
         });
         return result.categories;
       },
@@ -175,7 +190,7 @@ export default class JimPlugin extends Plugin {
         const db = await this.getFinanceDb();
         const result = await categoriesExistingExec({
           mcpLog,
-          db: async () => db,
+          db: async () => new CategoriesAdapter({ db }),
         });
         return result.categories;
       },
@@ -241,6 +256,12 @@ export default class JimPlugin extends Plugin {
           onChangeMainCurrency: (currency) => {
             void this.changeMainCurrency(currency);
           },
+          notify: (message, tone) => {
+            new Notice(message);
+            const ev = 'ui.notify';
+            if (tone === 'error') this.logger.error(ev, { tone, message });
+            else this.logger.info(ev, { tone: tone ?? 'info', message });
+          },
         }),
     );
 
@@ -263,6 +284,9 @@ export default class JimPlugin extends Plugin {
         onRetentionSweep: () => this.runRetentionSweep(),
         onManageAccounts: () => {
           void this.openAccountMgmt();
+        },
+        onManageCategories: () => {
+          void this.openCategoriesPanel();
         },
         onOpenFxInspector: () => {
           void this.openFxInspector();
@@ -299,6 +323,18 @@ export default class JimPlugin extends Plugin {
       void this.runRetentionSweep({ surfaceNotice: false });
     }, RETENTION_STARTUP_DELAY_MS);
     this.register(() => window.clearTimeout(retentionTimer));
+
+    void this.runCategoryStartupGuard();
+  }
+
+  private async runCategoryStartupGuard(): Promise<void> {
+    try {
+      const db = await this.getFinanceDb();
+      const adapter = new CategoriesAdapter({ db, logger: this.logger });
+      adapter.ensureUncategorized();
+    } catch (error) {
+      this.logger.error('categories.startup.failed', { error: String(error) });
+    }
   }
 
   async runRetentionSweep(opts: { surfaceNotice?: boolean } = {}): Promise<SweepResult> {
@@ -522,6 +558,7 @@ export default class JimPlugin extends Plugin {
   }
 
   async onunload(): Promise<void> {
+    setUiPrefsPersistor(null);
     this.logger?.info('plugin.unloaded', {});
     try {
       await this.mcpServer?.stop();
@@ -587,6 +624,23 @@ export default class JimPlugin extends Plugin {
       const view = leaf.view;
       if (view instanceof FinanceView) view.setChartPalette(id);
     }
+  }
+
+  private async openCategoriesPanel(): Promise<void> {
+    await this.activateFinanceView();
+    const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_FINANCE)[0];
+    const view = leaf?.view;
+    if (!(view instanceof FinanceView)) return;
+    useUiPrefsStore.getState().setCategoriesPanelCollapsed(false);
+    window.setTimeout(() => {
+      const el = view.containerEl.querySelector<HTMLElement>(`#${CATEGORIES_PANEL_HEADER_ID}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.focus();
+      } else {
+        view.focusCategoriesPanel();
+      }
+    }, 50);
   }
 
   private async openAccountMgmt(): Promise<void> {

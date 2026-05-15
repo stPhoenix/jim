@@ -40,6 +40,7 @@ src/styles.css           Source CSS for Tailwind compilation.
 src/accounts/            Accounts adapter + types (CRUD on accounts table).
 src/adapters/            Cross-cutting platform adapters (vault file IO, etc.).
 src/balance/             Pure balance computation + period-over-period delta.
+src/categories/          Category catalogue: migration v5, seed (defaults ∪ in-use), typed adapter (list/add/rename/remove cascade + usageCount + ensureUncategorized), typed errors.
 src/charts/              Pie + cashflow data shaping; chart theme tokens (Obsidian CSS vars); colour palette catalogue + per-rank/category helpers.
 src/csv/                 papaparse wrapper + Zod row schema + sample-CSV constant.
 src/db/                  sql.js bootstrap, FinanceDb wrapper, migrations, debounced flush.
@@ -51,8 +52,8 @@ src/mcp/                 Local MCP server: lifecycle (runtime/server), auth + mi
 src/openingBalances/     Opening-balances adapter + types.
 src/retention/           Soft-delete retention sweep (purge rows older than configured days).
 src/runtime/             Plugin-runtime glue (FinanceView, settings tab wiring, ribbon).
-src/state/               Zustand stores (filters, UI flags, notifications) + date-range resolver.
-src/testing/             Shared fixture factories for Storybook stories (not shipped).
+src/state/               Zustand stores (filters, UI flags, notifications, UI prefs persisted via plugin loadData/saveData) + date-range resolver.
+src/testing/             Shared fixture factories for Storybook stories (not shipped); includes adapter fakes (e.g. FakeCategoriesAdapter).
 src/transactions/        Transactions adapter + types + computeTxnId hashing.
 src/transfers/           Transfer-pair classification, edit ops, row shaping.
 src/types/               Cross-cutting type aliases (e.g. Result).
@@ -74,7 +75,9 @@ src/ui/*.stories.tsx               Storybook stories for shells.
 
 src/ui/dashboard/                  Dashboard composition: DashboardShell, FilterBar, FinanceViewBody, EmptyState.
 src/ui/widgets/                    Read-only widgets: BalanceWidget, BalanceCard, Pies, CashflowWidget,
-                                   TxnTable, TransfersSection, NotificationsPanel.
+                                   TxnTable, TransfersSection, NotificationsPanel; plus the collapsible
+                                   CategoriesPanel (add/rename/remove with usage counts + system-row guard,
+                                   persisted via uiPrefsStore).
 src/ui/modals/                     Modal hosts + forms: TxnEditModal/Form, TransferPairPrompt/EditModal/Form,
                                    AccountMgmtModal/Panel, FxInspectorModal/Panel + txnFormSchema.
 src/ui/foundations/                Design-system primitives: DesignTokens (spacing/colour/typography swatches)

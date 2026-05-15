@@ -12,6 +12,15 @@ export {
   type ResolvedDateRange,
 } from '@/state/dateRange';
 export {
+  useUiPrefsStore,
+  DEFAULT_UI_PREFS,
+  setUiPrefsPersistor,
+  type UiPrefsState,
+  type UiPrefsActions,
+  type UiPrefsStore,
+  type UiPrefsPersistor,
+} from '@/state/uiPrefsStore';
+export {
   useNotificationsStore,
   DEFAULT_NOTIFICATIONS_STATE,
   MAX_NOTIFICATION_ENTRIES,

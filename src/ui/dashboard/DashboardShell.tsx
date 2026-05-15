@@ -9,6 +9,7 @@ export interface DashboardSlots {
   readonly pies?: ReactNode;
   readonly table?: ReactNode;
   readonly transfersSection?: ReactNode;
+  readonly categoriesPanel?: ReactNode;
 }
 
 export interface DashboardShellProps {
@@ -49,6 +50,7 @@ export function DashboardShell(props: DashboardShellProps) {
       ) : empty ? (
         <>
           {filterBar}
+          {slots.categoriesPanel}
           <EmptyState
             icon={<Inbox size={28} aria-hidden />}
             title={hasAnyData ? 'No transactions match the current filters' : 'No transactions yet'}
@@ -78,6 +80,7 @@ export function DashboardShell(props: DashboardShellProps) {
             {slots.pies ?? <WidgetSkeleton label="Pie charts" />}
           </section>
           {filterBar}
+          {slots.categoriesPanel}
           <section className="jim-table-section" aria-label="Transactions">
             {slots.table ?? <WidgetSkeleton label="Transactions" tall />}
           </section>

@@ -4,12 +4,14 @@ import { ACCOUNTS_MIGRATION } from '@/accounts/migration';
 import { OPENING_BALANCES_MIGRATION } from '@/openingBalances/migration';
 import { FX_RATES_MIGRATION } from '@/fx/cacheMigration';
 import { TRANSACTIONS_MIGRATION } from '@/transactions/migration';
+import { CATEGORIES_MIGRATION } from '@/categories/migration';
 
 export const MIGRATIONS: readonly Migration[] = [
   ACCOUNTS_MIGRATION,
   OPENING_BALANCES_MIGRATION,
   FX_RATES_MIGRATION,
   TRANSACTIONS_MIGRATION,
+  CATEGORIES_MIGRATION,
 ];
 
 export function readUserVersion(db: SqlJsDatabase): number {

@@ -7,6 +7,7 @@ import type { FinanceDb } from '@/db/financeDb';
 import type { FxProvider } from '@/fx/types';
 import { FinanceViewBody } from '@/ui/dashboard/FinanceViewBody';
 import { FinanceViewShell } from '@/ui/FinanceViewShell';
+import { CATEGORIES_PANEL_HEADER_ID } from '@/ui/widgets/CategoriesPanel';
 import { FINANCE_ROOT_CLASS, PLUGIN_ROOT_CLASS, VIEW_TYPE_FINANCE } from '@/types';
 import type { CanvasPaletteId } from '@/charts/colorPalette';
 
@@ -21,6 +22,8 @@ export interface FinanceViewDeps {
   readonly onImportCsv?: () => void;
   readonly onDownloadSample?: () => void;
   readonly onChangeMainCurrency?: (currency: string) => void;
+  readonly notify?: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  readonly focusCategoriesPanel?: () => void;
 }
 
 export class FinanceView extends ItemView {
@@ -47,6 +50,13 @@ export class FinanceView extends ItemView {
     if (id === this.chartPalette) return;
     this.chartPalette = id;
     this.renderBody();
+  }
+
+  focusCategoriesPanel(): void {
+    const el = this.containerEl.querySelector<HTMLElement>(`#${CATEGORIES_PANEL_HEADER_ID}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.focus();
   }
 
   getViewType(): string {
@@ -120,6 +130,7 @@ export class FinanceView extends ItemView {
           onImportCsv: this.deps.onImportCsv,
           onDownloadSample: this.deps.onDownloadSample,
           onChangeMainCurrency: this.deps.onChangeMainCurrency,
+          notify: this.deps.notify,
         }),
       ),
     );

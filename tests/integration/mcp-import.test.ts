@@ -5,6 +5,7 @@ import initSqlJs, { type SqlJsStatic } from 'sql.js';
 import type { FileAdapterLike } from '@/adapters/vaultFileSink';
 import { AccountsAdapter } from '@/accounts';
 import { TransactionsAdapter } from '@/transactions';
+import { CategoriesAdapter } from '@/categories';
 import { FinanceDb } from '@/db/financeDb';
 import { applyMigrations, MIGRATIONS } from '@/db/migrations';
 import type { BinaryFileAdapter } from '@/db/types';
@@ -240,7 +241,7 @@ describe('MCP import end-to-end (smoke fixture)', () => {
         categoriesExisting: async () => {
           const r = await categoriesExistingExec({
             mcpLog,
-            db: async () => financeDb,
+            db: async () => new CategoriesAdapter({ db: financeDb }),
           });
           return r.categories;
         },
@@ -371,7 +372,10 @@ describe('MCP import end-to-end (smoke fixture)', () => {
         mcpLog,
         clock: () => T,
         categoriesExisting: async () => {
-          const r = await categoriesExistingExec({ mcpLog, db: async () => db2 });
+          const r = await categoriesExistingExec({
+            mcpLog,
+            db: async () => new CategoriesAdapter({ db: db2 }),
+          });
           return r.categories;
         },
       },

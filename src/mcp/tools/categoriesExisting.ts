@@ -3,10 +3,8 @@ import type { JimMcpServer } from '@/mcp/server';
 
 export const CATEGORIES_EXISTING_NAME = 'categories_existing';
 
-const SQL = `SELECT DISTINCT category FROM transactions ORDER BY category`;
-
 export interface CategoriesQueryDb {
-  all<T>(sql: string): T[];
+  list(): ReadonlyArray<{ name: string }>;
 }
 
 export interface CategoriesExistingDeps {
@@ -21,13 +19,13 @@ export interface CategoriesExistingResult {
 export async function categoriesExistingExec(
   deps: CategoriesExistingDeps,
 ): Promise<CategoriesExistingResult> {
-  const db = await deps.db();
-  const rows = db.all<{ category: string | null }>(SQL);
+  const source = await deps.db();
+  const rows = source.list();
   const set = new Set<string>();
   for (const row of rows) {
-    const cat = typeof row.category === 'string' ? row.category : '';
-    if (cat === '' || cat === null) continue;
-    set.add(cat);
+    const name = typeof row.name === 'string' ? row.name.trim() : '';
+    if (name === '') continue;
+    set.add(name);
   }
   const categories = Array.from(set).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return { categories };
@@ -37,7 +35,7 @@ export function categoriesExistingConfig(): Record<string, unknown> {
   return {
     title: 'categories_existing',
     description:
-      'Returns the set of distinct category values currently present in the transactions table (lexicographically sorted, NULL/empty filtered).',
+      'Returns the user-managed category catalogue (lexicographically sorted). Always includes the bundled defaults plus any user-added categories.',
     inputSchema: {},
     _meta: toolMeta({ since: JIM_MCP_API_VERSION }),
   };

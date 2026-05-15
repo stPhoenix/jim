@@ -11,6 +11,7 @@ export interface JimSettingTabHandlers {
   onImportCsv: () => Promise<unknown>;
   onRetentionSweep: () => Promise<unknown>;
   onManageAccounts: () => void;
+  onManageCategories: () => void;
   onOpenFxInspector?: () => void;
   onRefetchFx?: () => Promise<unknown>;
   onChangeMainCurrency?: (currency: string) => void;
@@ -46,6 +47,7 @@ export class JimSettingTab extends PluginSettingTab {
         onImportCsv: this.handlers.onImportCsv,
         onRetentionSweep: this.handlers.onRetentionSweep,
         onManageAccounts: this.handlers.onManageAccounts,
+        onManageCategories: this.handlers.onManageCategories,
         onOpenFxInspector: this.handlers.onOpenFxInspector,
         onRefetchFx: this.handlers.onRefetchFx,
         mainCurrency: this.handlers.getMainCurrency(),

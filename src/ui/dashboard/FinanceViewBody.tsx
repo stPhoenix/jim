@@ -4,6 +4,7 @@ import type { App } from 'obsidian';
 import type { FinanceDb } from '@/db/financeDb';
 import type { Logger } from '@/logging/logger';
 import { AccountsAdapter } from '@/accounts/accountsAdapter';
+import { CategoriesAdapter } from '@/categories/categoriesAdapter';
 import { OpeningBalancesAdapter } from '@/openingBalances/openingBalancesAdapter';
 import { TransactionsAdapter } from '@/transactions/transactionsAdapter';
 import { useFinanceFilterStore } from '@/state/financeFilterStore';
@@ -41,6 +42,7 @@ import type { TxnFormValues } from '@/ui/modals/txnFormSchema';
 import { TransferPairOps } from '@/transfers/transferPairOps';
 import { shapeTransferRows, type TransferRow } from '@/transfers/transferRows';
 import { TransfersSection } from '@/ui/widgets/TransfersSection';
+import { CategoriesPanel } from '@/ui/widgets/CategoriesPanel';
 import { TransferPairPromptModal } from '@/ui/modals/TransferPairPromptModal';
 import { TransferPairEditModal } from '@/ui/modals/TransferPairEditModal';
 import type { TransferPairEditValues } from '@/ui/modals/TransferPairEditForm';
@@ -55,6 +57,7 @@ export interface FinanceViewBodyProps {
   readonly onImportCsv?: () => void;
   readonly onDownloadSample?: () => void;
   readonly onChangeMainCurrency?: (currency: string) => void;
+  readonly notify?: (message: string, tone?: 'info' | 'success' | 'error') => void;
 }
 
 interface DashboardSnapshot {
@@ -89,6 +92,7 @@ export function FinanceViewBody({
   onImportCsv,
   onDownloadSample,
   onChangeMainCurrency,
+  notify,
 }: FinanceViewBodyProps) {
   const palette = useMemo(() => getChartPalette(chartPalette), [chartPalette]);
   const filters = useFinanceFilterStore(
@@ -111,8 +115,9 @@ export function FinanceViewBody({
       txns: new TransactionsAdapter({ db }),
       ob: new OpeningBalancesAdapter({ db }),
       cache: new FxCache({ db }),
+      categories: new CategoriesAdapter({ db, logger }),
     }),
-    [db],
+    [db, logger],
   );
 
   useEffect(() => {
@@ -431,6 +436,9 @@ export function FinanceViewBody({
       onDownloadSample={onDownloadSample}
       onChangeMainCurrency={onChangeMainCurrency}
       slots={{
+        categoriesPanel: (
+          <CategoriesPanel adapter={adapters.categories} onChange={refresh} notify={notify} />
+        ),
         balanceWidget: balanceSlot,
         cashflowWidget: snapshot ? (
           <CashflowWidget

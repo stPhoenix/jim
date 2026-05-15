@@ -15,6 +15,7 @@ const meta: Meta<typeof SettingsTabShell> = {
     onImportCsv: fn(async () => undefined),
     onRetentionSweep: fn(async () => undefined),
     onManageAccounts: fn(),
+    onManageCategories: fn(),
     onOpenFxInspector: fn(),
     onRefetchFx: fn(async () => undefined),
     mainCurrency: 'EUR',
