@@ -300,6 +300,7 @@ export function FinanceViewBody({
       mode: 'edit',
       initial,
       accounts: accountListNonArchived(snapshot),
+      categories: adapters.categories.list().map((c) => c.name),
       onSubmit: async (values) => {
         adapters.txns.update(row.id, {
           date: values.date,

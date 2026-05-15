@@ -9,6 +9,7 @@ export interface TxnEditModalOptions {
   readonly mode: TxnEditMode;
   readonly initial: TxnFormValues;
   readonly accounts: readonly TxnEditFormAccount[];
+  readonly categories: readonly string[];
   readonly onSubmit: (values: TxnFormValues) => Promise<void> | void;
   readonly onSoftDelete?: () => Promise<void> | void;
 }
@@ -32,6 +33,7 @@ export class TxnEditModal extends Modal {
         mode: this.options.mode,
         initial: this.options.initial,
         accounts: this.options.accounts,
+        categories: this.options.categories,
         onSubmit: async (values) => {
           await this.options.onSubmit(values);
           this.close();

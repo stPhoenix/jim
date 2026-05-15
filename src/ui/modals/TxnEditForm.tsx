@@ -12,6 +12,7 @@ export interface TxnEditFormProps {
   readonly mode: TxnEditMode;
   readonly initial: TxnFormValues;
   readonly accounts: readonly TxnEditFormAccount[];
+  readonly categories: readonly string[];
   readonly onSubmit: (values: TxnFormValues) => Promise<void> | void;
   readonly onSoftDelete?: () => Promise<void> | void;
   readonly onCancel: () => void;
@@ -93,13 +94,22 @@ export function TxnEditForm(props: TxnEditFormProps) {
       </Field>
       <Field label="Category" required error={errors.category}>
         {(id, describedBy) => (
-          <input
+          <select
             id={id}
             value={values.category}
             aria-describedby={describedBy}
             aria-invalid={!!errors.category}
             onChange={(e) => update('category', e.target.value)}
-          />
+          >
+            {values.category !== '' && !props.categories.includes(values.category) && (
+              <option value={values.category}>{values.category}</option>
+            )}
+            {props.categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         )}
       </Field>
       <Field label="Description" error={errors.description}>

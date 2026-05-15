@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { TxnEditForm } from './TxnEditForm';
-import { DEFAULT_ACCOUNT_OPTIONS } from '@/testing/fixtures';
+import { DEFAULT_ACCOUNT_OPTIONS, DEFAULT_CATEGORIES } from '@/testing/fixtures';
 
 const baseInitial = {
   date: '2026-05-08',
@@ -22,6 +22,7 @@ const meta: Meta<typeof TxnEditForm> = {
     mode: 'edit',
     initial: baseInitial,
     accounts: DEFAULT_ACCOUNT_OPTIONS,
+    categories: DEFAULT_CATEGORIES,
     onSubmit: fn(async () => undefined),
     onSoftDelete: fn(async () => undefined),
     onCancel: fn(),
