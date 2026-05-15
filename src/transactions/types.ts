@@ -33,6 +33,10 @@ export interface TransactionPatch {
   readonly transfer_id?: string | null;
 }
 
+export type BulkUpdatePatch = Pick<TransactionPatch, 'category' | 'account_id'>;
+
+export type TxnTargetType = 'income' | 'expense';
+
 export interface TransactionFilters {
   readonly dateFrom?: string;
   readonly dateTo?: string;

@@ -222,6 +222,34 @@ export const BulkDelete: Story = {
   },
 };
 
+export const BulkEdit: Story = {
+  name: 'txn:bulk-edit',
+  args: {
+    rows,
+    onBulkDelete: fn(),
+    onBulkEdit: fn(),
+  },
+};
+
+export const BulkEditPending: Story = {
+  name: 'txn:bulk-edit-pending',
+  args: {
+    rows,
+    onBulkDelete: fn(),
+    onBulkEdit: () => new Promise<void>(() => undefined) as unknown as void,
+  },
+};
+
+export const BulkEditWithPaired: Story = {
+  name: 'txn:bulk-edit-with-paired',
+  args: {
+    rows,
+    transferStatus: new Map<string, TransferStatus['kind']>([['txn-004', 'paired']]),
+    onBulkDelete: fn(),
+    onBulkEdit: fn(),
+  },
+};
+
 export const DirectionMixed: Story = {
   name: 'txn:direction-mixed',
   args: {

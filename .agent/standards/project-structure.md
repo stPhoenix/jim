@@ -54,7 +54,7 @@ src/retention/           Soft-delete retention sweep (purge rows older than conf
 src/runtime/             Plugin-runtime glue (FinanceView, settings tab wiring, ribbon).
 src/state/               Zustand stores (filters, UI flags, notifications, UI prefs persisted via plugin loadData/saveData) + date-range resolver.
 src/testing/             Shared fixture factories for Storybook stories (not shipped); includes adapter fakes (e.g. FakeCategoriesAdapter).
-src/transactions/        Transactions adapter + types + computeTxnId hashing.
+src/transactions/        Transactions adapter (incl. bulk update) + types + computeTxnId hashing; bulk-edit preflight (selection classification, paired-conflict detection) + commit (apply field changes, resolve transfer-pair conflicts via skip/unlink, notify).
 src/transfers/           Transfer-pair classification, edit ops, row shaping.
 src/types/               Cross-cutting type aliases (e.g. Result).
 src/ui/                  React UI; mounted by FinanceView/Modal hosts. Subtree below.
@@ -79,7 +79,9 @@ src/ui/widgets/                    Read-only widgets: BalanceWidget, BalanceCard
                                    CategoriesPanel (add/rename/remove with usage counts + system-row guard,
                                    persisted via uiPrefsStore).
 src/ui/modals/                     Modal hosts + forms: TxnEditModal/Form, TransferPairPrompt/EditModal/Form,
-                                   AccountMgmtModal/Panel, FxInspectorModal/Panel + txnFormSchema.
+                                   AccountMgmtModal/Panel, FxInspectorModal/Panel, BulkEditModal/Form
+                                   (multi-row category/account/type edit with paired-conflict resolution UI)
+                                   + txnFormSchema + bulkEditFormSchema.
 src/ui/foundations/                Design-system primitives: DesignTokens (spacing/colour/typography swatches)
                                    + ScaffoldingProbe (runtime probe asserting `.jim-root` scope is mounted).
 ```

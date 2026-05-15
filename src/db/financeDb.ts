@@ -19,6 +19,7 @@ export class FinanceDb {
   private dirty = false;
   private flushChain: Promise<void> = Promise.resolve();
   private closed = false;
+  private transactionDepth = 0;
 
   constructor(options: FinanceDbOptions) {
     this.db = options.db;
@@ -75,7 +76,16 @@ export class FinanceDb {
   }
 
   transaction<T>(fn: () => T): T {
+    if (this.transactionDepth > 0) {
+      this.transactionDepth++;
+      try {
+        return fn();
+      } finally {
+        this.transactionDepth--;
+      }
+    }
     this.db.exec('BEGIN');
+    this.transactionDepth = 1;
     try {
       const result = fn();
       this.db.exec('COMMIT');
@@ -84,11 +94,22 @@ export class FinanceDb {
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;
+    } finally {
+      this.transactionDepth = 0;
     }
   }
 
   async transactionAsync<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.transactionDepth > 0) {
+      this.transactionDepth++;
+      try {
+        return await fn();
+      } finally {
+        this.transactionDepth--;
+      }
+    }
     this.db.exec('BEGIN');
+    this.transactionDepth = 1;
     try {
       const result = await fn();
       this.db.exec('COMMIT');
@@ -97,6 +118,8 @@ export class FinanceDb {
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;
+    } finally {
+      this.transactionDepth = 0;
     }
   }
 

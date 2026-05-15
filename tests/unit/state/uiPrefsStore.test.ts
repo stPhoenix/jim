@@ -7,36 +7,36 @@ afterEach(() => {
 });
 
 describe('uiPrefsStore', () => {
-  it('starts with default categoriesPanelCollapsed = false', () => {
-    expect(useUiPrefsStore.getState().categoriesPanelCollapsed).toBe(false);
+  it('starts with default categoriesPanelCollapsed = true', () => {
+    expect(useUiPrefsStore.getState().categoriesPanelCollapsed).toBe(true);
   });
 
   it('hydrate() seeds value from persisted state', () => {
-    useUiPrefsStore.getState().hydrate({ categoriesPanelCollapsed: true });
-    expect(useUiPrefsStore.getState().categoriesPanelCollapsed).toBe(true);
+    useUiPrefsStore.getState().hydrate({ categoriesPanelCollapsed: false });
+    expect(useUiPrefsStore.getState().categoriesPanelCollapsed).toBe(false);
   });
 
   it('toggle flips the flag', () => {
     useUiPrefsStore.getState().toggleCategoriesPanelCollapsed();
-    expect(useUiPrefsStore.getState().categoriesPanelCollapsed).toBe(true);
-    useUiPrefsStore.getState().toggleCategoriesPanelCollapsed();
     expect(useUiPrefsStore.getState().categoriesPanelCollapsed).toBe(false);
+    useUiPrefsStore.getState().toggleCategoriesPanelCollapsed();
+    expect(useUiPrefsStore.getState().categoriesPanelCollapsed).toBe(true);
   });
 
   it('persistor receives next state on mutation', () => {
     const calls: boolean[] = [];
     setUiPrefsPersistor((next) => calls.push(next.categoriesPanelCollapsed));
-    useUiPrefsStore.getState().setCategoriesPanelCollapsed(true);
+    useUiPrefsStore.getState().setCategoriesPanelCollapsed(false);
     useUiPrefsStore.getState().toggleCategoriesPanelCollapsed();
-    expect(calls).toEqual([true, false]);
+    expect(calls).toEqual([false, true]);
   });
 
   it('clearing persistor stops further notifications', () => {
     const calls: boolean[] = [];
     setUiPrefsPersistor((next) => calls.push(next.categoriesPanelCollapsed));
-    useUiPrefsStore.getState().setCategoriesPanelCollapsed(true);
-    setUiPrefsPersistor(null);
     useUiPrefsStore.getState().setCategoriesPanelCollapsed(false);
-    expect(calls).toEqual([true]);
+    setUiPrefsPersistor(null);
+    useUiPrefsStore.getState().setCategoriesPanelCollapsed(true);
+    expect(calls).toEqual([false]);
   });
 });

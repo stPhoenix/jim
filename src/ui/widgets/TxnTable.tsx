@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { ArrowDownRight, ArrowUpRight, Eye, EyeOff, Search, Trash2 } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Eye, EyeOff, Pencil, Search, Trash2 } from 'lucide-react';
 import { useFinanceFilterStore } from '@/state/financeFilterStore';
 import { EmptyState } from '@/ui/dashboard/EmptyState';
 import type { Transaction } from '@/transactions/types';
@@ -32,6 +32,9 @@ export interface TxnTableProps {
   readonly onRestore?: (row: TxnTableRow) => void;
   readonly onRetryFx?: (row: TxnTableRow) => void;
   readonly onBulkDelete?: (rows: readonly TxnTableRow[]) => void;
+  readonly onBulkEdit?: (rows: readonly TxnTableRow[]) => void;
+  readonly selectionResetToken?: number;
+  readonly initialSelected?: ReadonlySet<string>;
   readonly initialPageSize?: 10 | 100;
 }
 
@@ -56,7 +59,9 @@ export function TxnTable(props: TxnTableProps) {
   const [sort, setSort] = useState<{ key: TxnSortKey; dir: TxnSortDir } | null>(DEFAULT_SORT);
   const [pageSizeOption, setPageSizeOption] = useState<PageSizeOption>(props.initialPageSize ?? 10);
   const [customSize, setCustomSize] = useState<number>(DEFAULT_CUSTOM_SIZE);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() =>
+    props.initialSelected ? new Set(props.initialSelected) : new Set(),
+  );
   const [searchInput, setSearchInput] = useState<string>(descriptionSearch);
 
   useEffect(() => {
@@ -65,6 +70,12 @@ export function TxnTable(props: TxnTableProps) {
     }, 150);
     return () => window.clearTimeout(handle);
   }, [searchInput, descriptionSearch, setDescriptionSearch]);
+
+  const resetToken = props.selectionResetToken;
+  useEffect(() => {
+    if (resetToken === undefined) return;
+    setSelected(new Set());
+  }, [resetToken]);
 
   const effectivePageSize = useMemo(() => {
     if (pageSizeOption === 'custom') return Math.max(1, Math.floor(customSize) || 1);
@@ -172,6 +183,12 @@ export function TxnTable(props: TxnTableProps) {
     clearSelection();
   };
 
+  const handleBulkEdit = () => {
+    if (!props.onBulkEdit || selected.size === 0) return;
+    const selectedRows = props.rows.filter((r) => selected.has(r.id));
+    props.onBulkEdit(selectedRows);
+  };
+
   const handlePageSizeChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const v = e.target.value;
     if (v === '10') setPageSizeOption(10);
@@ -241,6 +258,16 @@ export function TxnTable(props: TxnTableProps) {
             Clear
           </button>
           <div className="jim-bulk-spacer" />
+          {props.onBulkEdit && (
+            <button
+              type="button"
+              className="jim-bulk-edit"
+              onClick={handleBulkEdit}
+              aria-label={`Bulk edit ${selected.size} selected transactions`}
+            >
+              <Pencil size={14} aria-hidden /> Bulk edit
+            </button>
+          )}
           {props.onBulkDelete && (
             <button
               type="button"

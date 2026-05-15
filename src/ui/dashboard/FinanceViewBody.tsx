@@ -39,6 +39,9 @@ import { TxnTable, type TxnTableRow } from '@/ui/widgets/TxnTable';
 import { retrySingleRate } from '@/fx/backfill';
 import { TxnEditModal } from '@/ui/modals/TxnEditModal';
 import type { TxnFormValues } from '@/ui/modals/txnFormSchema';
+import { BulkEditModal } from '@/ui/modals/BulkEditModal';
+import { classifyBulkSelection } from '@/transactions/bulkEditPreflight';
+import { commitBulkEdit } from '@/transactions/bulkEditCommit';
 import { TransferPairOps } from '@/transfers/transferPairOps';
 import { shapeTransferRows, type TransferRow } from '@/transfers/transferRows';
 import { TransfersSection } from '@/ui/widgets/TransfersSection';
@@ -108,6 +111,7 @@ export function FinanceViewBody({
 
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
   const [tick, setTick] = useState(0);
+  const [selectionResetToken, setSelectionResetToken] = useState(0);
 
   const adapters = useMemo(
     () => ({
@@ -329,6 +333,54 @@ export function FinanceViewBody({
     refresh();
   };
 
+  const handleBulkEdit = (rows: readonly TxnTableRow[]) => {
+    if (!snapshot || rows.length === 0) return;
+    const ids = rows.map((r) => r.id);
+    const txnsById = new Map(snapshot.txns.map((t) => [t.id, t]));
+    const pairedCount = ids.filter((id) => snapshot.transferStatusMap.get(id) === 'paired').length;
+    const initialClassification = classifyBulkSelection(ids, txnsById, snapshot.transferStatusMap, {
+      account: true,
+      type: true,
+    });
+    const pairedConflictsByField = {
+      account: initialClassification.pairedConflicts.some((c) => c.reasons.includes('account')),
+      type: initialClassification.pairedConflicts.some((c) => c.reasons.includes('type')),
+    };
+    const categories = adapters.categories.list().map((c) => c.name);
+    const accounts = accountListNonArchived(snapshot);
+    const modal = new BulkEditModal(app, {
+      initial: { count: ids.length, pairedCount },
+      categories,
+      accounts,
+      pairedConflictsByField,
+      onSubmit: async (values, resolution) => {
+        try {
+          commitBulkEdit({
+            db,
+            txns: adapters.txns,
+            txnsById,
+            transferStatusMap: snapshot.transferStatusMap,
+            transferHalvesById: snapshot.transferHalvesById,
+            ids,
+            values,
+            resolution,
+            logger,
+            notify,
+          });
+          setSelectionResetToken((n) => n + 1);
+          refresh();
+        } catch (err) {
+          notify?.(
+            `Bulk edit failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+            'error',
+          );
+          throw err;
+        }
+      },
+    });
+    modal.open();
+  };
+
   const handleBulkDelete = (rows: readonly TxnTableRow[]) => {
     if (!snapshot) return;
     const pairOps = new TransferPairOps({ db, transactions: adapters.txns });
@@ -489,6 +541,8 @@ export function FinanceViewBody({
               refresh();
             }}
             onBulkDelete={handleBulkDelete}
+            onBulkEdit={handleBulkEdit}
+            selectionResetToken={selectionResetToken}
           />
         ) : undefined,
         transfersSection: snapshot ? (

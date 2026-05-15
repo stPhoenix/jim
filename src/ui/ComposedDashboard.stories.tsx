@@ -230,10 +230,18 @@ const TRANSFER_ROWS: TransferRow[] = [
 ];
 
 interface ComposedArgs {
-  readonly mode: 'populated' | 'empty' | 'loading' | 'mixed-currency' | 'retention-zero';
+  readonly mode:
+    | 'populated'
+    | 'populated-with-selection'
+    | 'empty'
+    | 'loading'
+    | 'mixed-currency'
+    | 'retention-zero';
   readonly mainCurrency: string;
   readonly paletteId: CanvasPaletteId;
 }
+
+const PRESELECTED_TXN_IDS: ReadonlySet<string> = new Set(['txn-001', 'txn-002']);
 
 function ComposedDashboard({ mode, mainCurrency, paletteId }: ComposedArgs) {
   const palette = getChartPalette(paletteId);
@@ -293,6 +301,8 @@ function ComposedDashboard({ mode, mainCurrency, paletteId }: ComposedArgs) {
       />
     );
   }
+
+  const preselect = mode === 'populated-with-selection';
 
   if (mode === 'retention-zero') {
     return (
@@ -358,6 +368,9 @@ function ComposedDashboard({ mode, mainCurrency, paletteId }: ComposedArgs) {
             onRowClick={fn()}
             onRestore={fn()}
             onRetryFx={fn()}
+            onBulkEdit={fn()}
+            onBulkDelete={fn()}
+            {...(preselect ? { initialSelected: PRESELECTED_TXN_IDS } : {})}
           />
         ),
         transfersSection: (
@@ -376,7 +389,14 @@ const meta: Meta<typeof ComposedDashboard> = {
   argTypes: {
     mode: {
       control: 'radio',
-      options: ['populated', 'empty', 'loading', 'mixed-currency', 'retention-zero'],
+      options: [
+        'populated',
+        'populated-with-selection',
+        'empty',
+        'loading',
+        'mixed-currency',
+        'retention-zero',
+      ],
     },
     paletteId: {
       control: 'select',
@@ -397,6 +417,11 @@ type Story = StoryObj<typeof ComposedDashboard>;
 export const Populated: Story = {
   name: 'dashboard:populated',
   args: { mode: 'populated' },
+};
+
+export const PopulatedWithSelection: Story = {
+  name: 'dashboard:populated-with-selection',
+  args: { mode: 'populated-with-selection' },
 };
 
 export const Empty: Story = {

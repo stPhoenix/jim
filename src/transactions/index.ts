@@ -9,4 +9,13 @@ export type {
   TransactionInput,
   TransactionPatch,
   TransactionFilters,
+  BulkUpdatePatch,
+  TxnTargetType,
 } from '@/transactions/types';
+export {
+  classifyBulkSelection,
+  type BulkSelectionFields,
+  type BulkSelectionClassification,
+  type BulkSelectionPairedConflict,
+  type BulkSelectionCategoryPair,
+} from '@/transactions/bulkEditPreflight';

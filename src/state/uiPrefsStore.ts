@@ -13,7 +13,7 @@ export interface UiPrefsActions {
 export type UiPrefsStore = UiPrefsState & UiPrefsActions;
 
 export const DEFAULT_UI_PREFS: UiPrefsState = {
-  categoriesPanelCollapsed: false,
+  categoriesPanelCollapsed: true,
 };
 
 export type UiPrefsPersistor = (next: UiPrefsState) => void;

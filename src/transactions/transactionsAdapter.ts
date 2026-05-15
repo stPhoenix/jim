@@ -2,10 +2,12 @@ import type { FinanceDb } from '@/db/financeDb';
 import type { SqlValue } from '@/db/types';
 import { computeTxnId } from '@/transactions/computeTxnId';
 import type {
+  BulkUpdatePatch,
   Transaction,
   TransactionFilters,
   TransactionInput,
   TransactionPatch,
+  TxnTargetType,
 } from '@/transactions/types';
 
 export interface TransactionsAdapterOptions {
@@ -112,6 +114,47 @@ export class TransactionsAdapter {
     params.push(now);
     params.push(id);
     this.db.run(`UPDATE transactions SET ${fields.join(', ')} WHERE id = ?`, params);
+  }
+
+  bulkUpdate(ids: readonly string[], patch: BulkUpdatePatch): { updated: number } {
+    const fields: string[] = [];
+    if (patch.category !== undefined) fields.push('category');
+    if (patch.account_id !== undefined) fields.push('account_id');
+    if (fields.length === 0 || ids.length === 0) return { updated: 0 };
+    let updated = 0;
+    this.db.transaction(() => {
+      for (const id of ids) {
+        this.update(id, patch);
+        updated++;
+      }
+    });
+    return { updated };
+  }
+
+  bulkApplyTypeChange(ids: readonly string[], target: TxnTargetType): { flipped: number } {
+    if (ids.length === 0) return { flipped: 0 };
+    const targetSign = target === 'income' ? 1 : -1;
+    let flipped = 0;
+    this.db.transaction(() => {
+      const placeholders_ = placeholders(ids.length);
+      const flippable = this.db.all<{ id: string }>(
+        `SELECT id FROM transactions
+         WHERE id IN (${placeholders_})
+           AND (CASE WHEN original_amount < 0 THEN -1 ELSE 1 END) <> ?`,
+        [...ids, targetSign],
+      );
+      flipped = flippable.length;
+      if (flipped === 0) return;
+      const now = this.clock().toISOString();
+      const flipIds = flippable.map((r) => r.id);
+      this.db.run(
+        `UPDATE transactions
+         SET original_amount = -original_amount, updated_at = ?
+         WHERE id IN (${placeholders(flipIds.length)})`,
+        [now, ...flipIds],
+      );
+    });
+    return { flipped };
   }
 
   softDelete(id: string): void {
