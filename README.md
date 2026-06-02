@@ -19,17 +19,24 @@ telemetry. Desktop only.
   management modal — create, archive, edit colors and opening balances.
 - Transaction edit modal with Zod-validated form for amount, category,
   description, transfer pairing.
+- Category catalogue panel — add, rename, and remove categories with live usage
+  counts; system rows guarded, removal cascades to an "Uncategorized" fallback.
+- Bulk edit modal — select multiple transactions and set category, account, or
+  type in one commit, with paired-transfer conflict resolution (skip / unlink).
 - Transfer-pair classification (matched debit/credit rows treated as a single
   transfer, excluded from income/expense totals) plus a transfer-pair prompt
   for unmatched rows.
+- Suggested transfers panel — heuristic engine surfaces likely debit/credit
+  pairs ranked by confidence (High / Medium / Low) with link, skip, or
+  pick-other actions; matching window configurable (0–30 days) in settings.
 - Soft-delete with retention sweep — restore within N days, then purge.
   Sweep runs automatically on plugin load and can be triggered manually.
 - FX rate inspector modal — view cached rates, debug conversions, manually
   retry failed backfills.
 - Notifications panel surfaces import / FX / retention events inside the view.
-- Settings panel: main currency, retention window, chart palette, sample CSV
-  download, manual FX retry, account management entry, FX inspector entry,
-  MCP server controls.
+- Settings panel: main currency, retention window, chart palette, transfer-
+  suggestion window, sample CSV download, manual FX retry, account management
+  entry, FX inspector entry, MCP server controls.
 - Sidebar view via the wallet ribbon icon. Command palette entries: **Jim —
   Finance Dashboard** and **Import CSV**.
 - **Local MCP server** (Model Context Protocol over HTTP) for driving
